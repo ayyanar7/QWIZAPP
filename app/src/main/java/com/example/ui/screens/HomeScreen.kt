@@ -28,8 +28,10 @@ import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Quiz
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.VolunteerActivism
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -54,6 +56,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.model.AccessStatus
 import com.example.data.model.AppLanguage
 import com.example.data.model.SubjectSummary
 import com.example.ui.components.DbTierBadge
@@ -68,6 +71,11 @@ import com.example.ui.theme.VioletMarked
 fun HomeScreen(
     userName: String,
     isPro: Boolean,
+    hasPaidPro: Boolean,
+    proEnabled: Boolean,
+    contributeEnabled: Boolean,
+    accessStatus: AccessStatus,
+    trialDaysRemaining: Int,
     selectedLanguage: AppLanguage,
     strings: AppStrings,
     subjects: List<SubjectSummary>,
@@ -89,6 +97,7 @@ fun HomeScreen(
     onOpenStarred: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenSubscription: () -> Unit,
+    onOpenContribute: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val selectedSubject = subjects.firstOrNull { it.subjectId == selectedSubjectId }
@@ -168,13 +177,27 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        DbTierBadge(isPro = isPro, strings = strings)
+                        if (proEnabled || hasPaidPro) {
+                            DbTierBadge(isPro = isPro, strings = strings)
+                        } else {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color.White.copy(alpha = 0.16f)
+                            ) {
+                                Text(
+                                    text = strings.freeDbOnlyNote,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = Color.White.copy(alpha = 0.16f)
                         ) {
                             Text(
-                                text = "$questionCount Qs • ${subjects.size} Subjects",
+                                text = "$questionCount ${strings.questionsShort} • ${subjects.size} ${strings.subjectsLabel}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color.White,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
@@ -190,7 +213,7 @@ fun HomeScreen(
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Instant AI translation • Voice read-aloud • Offline ready",
+                        text = strings.bannerHighlights,
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.85f)
                     )
@@ -257,16 +280,16 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                MetricPillCard("Tests", "$attemptCount", SapphireSecondary, Modifier.weight(1f))
-                MetricPillCard("Accuracy", "$avgAccuracyPct%", EmeraldSuccess, Modifier.weight(1f))
-                MetricPillCard("Starred", "$starredCount", AmberAccent, Modifier.weight(1f))
+                MetricPillCard(strings.testsLabel, "$attemptCount", SapphireSecondary, Modifier.weight(1f))
+                MetricPillCard(strings.accuracyLabel, "$avgAccuracyPct%", EmeraldSuccess, Modifier.weight(1f))
+                MetricPillCard(strings.starredShort, "$starredCount", AmberAccent, Modifier.weight(1f))
             }
         }
 
         // Feature Grid (2 columns covering every requested section!)
         item {
             Text(
-                text = "Study Hub",
+                text = strings.studyHub,
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onBackground
             )
@@ -277,7 +300,7 @@ fun HomeScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     HubTile(
                         title = strings.testSeries,
-                        subtitle = "$questionCount questions ready",
+                        subtitle = "$questionCount ${strings.questionsReady}",
                         icon = Icons.Rounded.Quiz,
                         accent = SapphireSecondary,
                         onClick = onOpenTestSeries,
@@ -286,7 +309,7 @@ fun HomeScreen(
                     )
                     HubTile(
                         title = strings.chapterwisePractice,
-                        subtitle = "$topicCount chapters by level",
+                        subtitle = "$topicCount ${strings.chaptersByLevel}",
                         icon = Icons.Rounded.MenuBook,
                         accent = EmeraldSuccess,
                         onClick = onOpenPractice,
@@ -297,7 +320,7 @@ fun HomeScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     HubTile(
                         title = strings.starredQuestions,
-                        subtitle = "$starredCount saved bookmarks",
+                        subtitle = "$starredCount ${strings.savedBookmarks}",
                         icon = Icons.Rounded.Star,
                         accent = AmberAccent,
                         onClick = onOpenStarred,
@@ -306,7 +329,7 @@ fun HomeScreen(
                     )
                     HubTile(
                         title = strings.statistics,
-                        subtitle = "Accuracy & mastery",
+                        subtitle = strings.accuracyAndMastery,
                         icon = Icons.Rounded.BarChart,
                         accent = VioletMarked,
                         onClick = onOpenStatistics,
@@ -317,7 +340,7 @@ fun HomeScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     HubTile(
                         title = strings.evaluationReport,
-                        subtitle = "$attemptCount past attempts",
+                        subtitle = "$attemptCount ${strings.pastAttempts}",
                         icon = Icons.Rounded.Assessment,
                         accent = Color(0xFF0284C7),
                         onClick = onOpenEvaluation,
@@ -326,7 +349,7 @@ fun HomeScreen(
                     )
                     HubTile(
                         title = strings.remarks,
-                        subtitle = "$remarkCount study notes",
+                        subtitle = "$remarkCount ${strings.studyNotes}",
                         icon = Icons.Rounded.EditNote,
                         accent = Color(0xFF0F766E),
                         onClick = onOpenRemarks,
@@ -337,8 +360,49 @@ fun HomeScreen(
             }
         }
 
-        // Pro Upgrade CTA Card
-        if (!isPro) {
+        // Trial status banner (active trial with remaining days)
+        if (!hasPaidPro && proEnabled && accessStatus == AccessStatus.TRIAL_FULL_ACCESS) {
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenSubscription() }
+                        .testTag("home_trial_banner"),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+                    border = BorderStroke(1.dp, AmberAccent.copy(alpha = 0.45f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(
+                            Icons.Rounded.Schedule,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                            modifier = Modifier.size(26.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "${strings.trialActiveBanner} • ${String.format(strings.trialDaysLeftFormat, trialDaysRemaining)}",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer
+                            )
+                            Text(
+                                text = strings.proPromoDesc,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Pro Upgrade CTA Card (hidden when remote proEnabled == false or already paid Pro)
+        if (!hasPaidPro && proEnabled && accessStatus == AccessStatus.FREE_TRIAL_EXPIRED) {
             item {
                 Card(
                     modifier = Modifier
@@ -346,8 +410,8 @@ fun HomeScreen(
                         .clickable { onOpenSubscription() }
                         .testTag("home_upgrade_pro_card"),
                     shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f)),
-                    border = BorderStroke(1.dp, AmberAccent.copy(alpha = 0.45f))
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.85f)),
+                    border = BorderStroke(1.dp, AmberAccent.copy(alpha = 0.55f))
                 ) {
                     Row(
                         modifier = Modifier.padding(16.dp),
@@ -370,15 +434,64 @@ fun HomeScreen(
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = strings.upgradeToPro,
+                                text = strings.trialExpiredTitle,
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onTertiaryContainer
                             )
                             Text(
-                                text = "Unlock dedicated Pro Question DB with Tamil Heritage & History banks.",
+                                text = strings.trialExpiredSubtitle,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Contribute card (controlled by remote contributeEnabled flag)
+        if (contributeEnabled) {
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenContribute() }
+                        .testTag("home_contribute_card"),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, EmeraldSuccess.copy(alpha = 0.45f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = EmeraldSuccess.copy(alpha = 0.14f),
+                            modifier = Modifier.size(44.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Rounded.VolunteerActivism,
+                                    contentDescription = null,
+                                    tint = EmeraldSuccess,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = strings.contributeTitle,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = strings.contributeSubtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }

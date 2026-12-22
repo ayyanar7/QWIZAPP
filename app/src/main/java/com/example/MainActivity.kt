@@ -63,6 +63,7 @@ import com.example.data.model.MainTab
 import com.example.ui.AppViewModel
 import com.example.ui.i18n.stringsForLanguage
 import com.example.ui.screens.ActiveTestScreen
+import com.example.ui.screens.ContributeScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.InsightsScreen
 import com.example.ui.screens.MpinLoginScreen
@@ -117,6 +118,8 @@ private fun TestPulseAppRoot(vm: AppViewModel) {
     val allAnswers by vm.allAttemptAnswers.collectAsStateWithLifecycle()
     val starredRecords by vm.starredRecords.collectAsStateWithLifecycle()
     val remarks by vm.remarks.collectAsStateWithLifecycle()
+    val payments by vm.payments.collectAsStateWithLifecycle()
+    val contributions by vm.contributions.collectAsStateWithLifecycle()
     val speakingId by vm.speakingId.collectAsStateWithLifecycle()
 
     val selectedLanguage = AppLanguage.fromCode(prefs.languageCode)
@@ -124,7 +127,7 @@ private fun TestPulseAppRoot(vm: AppViewModel) {
     val snackbarHostState = remember { SnackbarHostState() }
     var insightsInitialSubTab by remember { mutableIntStateOf(0) }
 
-    val isPro = state.localUser?.subscriptionTier == "pro"
+    val isPro = state.effectiveDbTier == "pro"
     val starredIds = remember(starredRecords) { starredRecords.map { it.questionId }.toSet() }
     val totalCorrect = attempts.sumOf { it.correctCount }
     val totalWrong = attempts.sumOf { it.wrongCount }
@@ -269,7 +272,7 @@ private fun TestPulseAppRoot(vm: AppViewModel) {
                     onToggleStar = vm::toggleStar,
                     onReadAloud = vm::toggleReadAloud,
                     onTranslate = { entity, force -> vm.requestTranslation(entity, selectedLanguage, force) },
-                    onDone = { vm.selectTab(MainTab.HOME) }
+                    onDone = vm::navigateBack
                 )
             }
         }
@@ -293,11 +296,32 @@ private fun TestPulseAppRoot(vm: AppViewModel) {
 
         AppScreen.SUBSCRIPTION -> {
             SubscriptionScreen(
-                isPro = isPro,
+                accessStatus = state.accessStatus,
+                hasPaidPro = state.hasPaidPro,
+                trialDaysRemaining = state.trialDaysRemaining,
+                deviceIdHash = state.deviceIdHash,
+                supportUpiId = state.supportUpiId,
                 freeCount = state.freeQuestionCount,
                 proCount = state.proQuestionCount,
+                payments = payments,
+                paymentBusy = state.paymentBusy,
                 strings = strings,
-                onSelectTier = vm::setSubscriptionTier,
+                onProcessPayment = { plan, method, amt ->
+                    vm.processProPayment(plan, method, amt, strings.paymentSuccessMsg)
+                },
+                onBack = vm::navigateBack
+            )
+        }
+
+        AppScreen.CONTRIBUTE -> {
+            ContributeScreen(
+                supportUpiId = state.supportUpiId,
+                contributions = contributions,
+                busy = state.contributionBusy,
+                strings = strings,
+                onSubmitContribution = { cat, subj, msg, amt, payMethod ->
+                    vm.submitContribution(cat, subj, msg, amt, payMethod, strings.contributionSavedMsg)
+                },
                 onBack = vm::navigateBack
             )
         }
@@ -306,6 +330,11 @@ private fun TestPulseAppRoot(vm: AppViewModel) {
             SettingsScreen(
                 localUser = state.localUser,
                 prefs = prefs,
+                isPro = isPro,
+                hasPaidPro = state.hasPaidPro,
+                proEnabled = state.proEnabled,
+                contributeEnabled = state.contributeEnabled,
+                deviceIdHash = state.deviceIdHash,
                 subjects = state.subjects,
                 freeCount = state.freeQuestionCount,
                 proCount = state.proQuestionCount,
@@ -316,6 +345,7 @@ private fun TestPulseAppRoot(vm: AppViewModel) {
                 onSetAudioEnabled = vm::setAudioEnabled,
                 onSetSpeechRate = vm::setSpeechRate,
                 onOpenSubscription = { vm.navigateTo(AppScreen.SUBSCRIPTION) },
+                onOpenContribute = { vm.navigateTo(AppScreen.CONTRIBUTE) },
                 onReseedDatabases = { vm.retryAssetSeed(force = true) },
                 onSignedOut = vm::onSignedOut,
                 onBack = vm::navigateBack
@@ -402,6 +432,11 @@ private fun TestPulseAppRoot(vm: AppViewModel) {
                                     MainTab.HOME -> HomeScreen(
                                         userName = state.localUser?.name.orEmpty(),
                                         isPro = isPro,
+                                        hasPaidPro = state.hasPaidPro,
+                                        proEnabled = state.proEnabled,
+                                        contributeEnabled = state.contributeEnabled,
+                                        accessStatus = state.accessStatus,
+                                        trialDaysRemaining = state.trialDaysRemaining,
                                         selectedLanguage = selectedLanguage,
                                         strings = strings,
                                         subjects = state.subjects,
@@ -439,11 +474,14 @@ private fun TestPulseAppRoot(vm: AppViewModel) {
                                         },
                                         onOpenStarred = { vm.navigateTo(AppScreen.STARRED) },
                                         onOpenSettings = { vm.navigateTo(AppScreen.SETTINGS) },
-                                        onOpenSubscription = { vm.navigateTo(AppScreen.SUBSCRIPTION) }
+                                        onOpenSubscription = { vm.navigateTo(AppScreen.SUBSCRIPTION) },
+                                        onOpenContribute = { vm.navigateTo(AppScreen.CONTRIBUTE) }
                                     )
 
                                     MainTab.TESTS -> TestSeriesScreen(
                                         isPro = isPro,
+                                        hasPaidPro = state.hasPaidPro,
+                                        proEnabled = state.proEnabled,
                                         subjects = state.subjects,
                                         topics = state.topics,
                                         selectedSubjectId = prefs.selectedSubjectId,
@@ -488,10 +526,12 @@ private fun TestPulseAppRoot(vm: AppViewModel) {
                                     MainTab.INSIGHTS -> InsightsScreen(
                                         attempts = attempts,
                                         allAnswers = allAnswers,
+                                        subjects = state.subjects,
                                         topics = state.topics,
                                         remarks = remarks,
                                         initialSubTab = insightsInitialSubTab,
                                         strings = strings,
+                                        onOpenAttemptReport = vm::openAttemptReport,
                                         onSaveRemark = vm::saveRemark,
                                         onDeleteRemark = vm::deleteRemark
                                     )

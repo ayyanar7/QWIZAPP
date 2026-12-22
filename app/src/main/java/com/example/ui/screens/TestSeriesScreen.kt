@@ -55,6 +55,8 @@ import com.example.ui.theme.SapphireSecondary
 @Composable
 fun TestSeriesScreen(
     isPro: Boolean,
+    hasPaidPro: Boolean,
+    proEnabled: Boolean,
     subjects: List<SubjectSummary>,
     topics: List<TopicSummary>,
     selectedSubjectId: String,
@@ -116,7 +118,9 @@ fun TestSeriesScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(text = strings.testSeries, style = MaterialTheme.typography.headlineMedium)
-                DbTierBadge(isPro = isPro, strings = strings)
+                if (proEnabled || hasPaidPro) {
+                    DbTierBadge(isPro = isPro, strings = strings)
+                }
             }
             Spacer(modifier = Modifier.height(4.dp))
             Text(
@@ -242,9 +246,9 @@ fun TestSeriesScreen(
                         ) {
                             Text(
                                 text = when {
-                                    selectedTopic != null -> "TOPIC MOCK"
-                                    selectedSubject != null -> "SUBJECT MOCK"
-                                    else -> "FULL MOCK"
+                                    selectedTopic != null -> strings.topicMock
+                                    selectedSubject != null -> strings.subjectMock
+                                    else -> strings.fullMock
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onPrimary,
@@ -267,22 +271,28 @@ fun TestSeriesScreen(
                         }
                     }
                     Spacer(modifier = Modifier.height(10.dp))
+                    val diffLabel = when (selectedDiff) {
+                        DifficultyLevel.ALL -> strings.allLevels
+                        DifficultyLevel.EASY -> strings.easy
+                        DifficultyLevel.MODERATE -> strings.moderate
+                        DifficultyLevel.DIFFICULT -> strings.difficult
+                    }
                     Text(
-                        text = "$activeScopeTitle (${selectedDiff.label})",
+                        text = "$activeScopeTitle ($diffLabel)",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Includes Mark-for-Review palette, attended/unattended tracking, audio read-aloud, and live AI translation.",
+                        text = strings.mockCardDesc,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
                     )
                     Spacer(modifier = Modifier.height(14.dp))
                     Button(
                         onClick = {
-                            val title = "$activeScopeTitle (${selectedDiff.label})"
+                            val title = "$activeScopeTitle ($diffLabel)"
                             onStartTest(
                                 title,
                                 selectedSubject?.subjectId ?: "ALL",
@@ -298,7 +308,7 @@ fun TestSeriesScreen(
                     ) {
                         Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("${strings.startTest} • $activeScopeCount Qs")
+                        Text("${strings.startTest} • $activeScopeCount ${strings.questionsShort}")
                     }
                 }
             }
@@ -336,7 +346,7 @@ fun TestSeriesScreen(
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = "${subject.topics.size} Topics  •  Easy: ${subject.easyCount}  •  Mod: ${subject.moderateCount}  •  Diff: ${subject.difficultCount}",
+                                    text = "${subject.topics.size} ${strings.topicsLabel}  •  ${strings.easy}: ${subject.easyCount}  •  ${strings.moderate}: ${subject.moderateCount}  •  ${strings.difficult}: ${subject.difficultCount}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -346,7 +356,7 @@ fun TestSeriesScreen(
                                 color = SapphireSecondary.copy(alpha = 0.14f)
                             ) {
                                 Text(
-                                    text = "$matchingCount Qs",
+                                    text = "$matchingCount ${strings.questionsShort}",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = SapphireSecondary,
@@ -357,8 +367,14 @@ fun TestSeriesScreen(
                         Spacer(modifier = Modifier.height(12.dp))
                         Button(
                             onClick = {
+                                val diffName = when (selectedDiff) {
+                                    DifficultyLevel.ALL -> strings.allLevels
+                                    DifficultyLevel.EASY -> strings.easy
+                                    DifficultyLevel.MODERATE -> strings.moderate
+                                    DifficultyLevel.DIFFICULT -> strings.difficult
+                                }
                                 onStartTest(
-                                    "${subject.name} (${selectedDiff.label})",
+                                    "${subject.name} ($diffName)",
                                     subject.subjectId,
                                     "ALL",
                                     selectedDiff
@@ -371,7 +387,7 @@ fun TestSeriesScreen(
                                 .height(48.dp)
                                 .testTag("start_subject_test_${subject.subjectId}")
                         ) {
-                            Text("${strings.startTest} • $matchingCount Qs")
+                            Text("${strings.startTest} • $matchingCount ${strings.questionsShort}")
                         }
                     }
                 }
@@ -416,7 +432,7 @@ fun TestSeriesScreen(
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "Easy: ${topic.easyIds.size}  •  Mod: ${topic.moderateIds.size}  •  Diff: ${topic.difficultIds.size}",
+                                text = "${strings.easy}: ${topic.easyIds.size}  •  ${strings.moderate}: ${topic.moderateIds.size}  •  ${strings.difficult}: ${topic.difficultIds.size}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -426,7 +442,7 @@ fun TestSeriesScreen(
                             color = EmeraldSuccess.copy(alpha = 0.14f)
                         ) {
                             Text(
-                                text = "$matchingCount Qs",
+                                text = "$matchingCount ${strings.questionsShort}",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = EmeraldSuccess,
@@ -437,8 +453,14 @@ fun TestSeriesScreen(
                     Spacer(modifier = Modifier.height(12.dp))
                     Button(
                         onClick = {
+                            val diffName = when (selectedDiff) {
+                                DifficultyLevel.ALL -> strings.allLevels
+                                DifficultyLevel.EASY -> strings.easy
+                                DifficultyLevel.MODERATE -> strings.moderate
+                                DifficultyLevel.DIFFICULT -> strings.difficult
+                            }
                             onStartTest(
-                                "${topic.name} (${selectedDiff.label})",
+                                "${topic.name} ($diffName)",
                                 topic.subjectId.ifBlank { "ALL" },
                                 topic.topicId,
                                 selectedDiff
@@ -451,14 +473,14 @@ fun TestSeriesScreen(
                             .height(48.dp)
                             .testTag("start_topic_test_${topic.topicId}")
                     ) {
-                        Text("${strings.startTest} • $matchingCount Qs")
+                        Text("${strings.startTest} • $matchingCount ${strings.questionsShort}")
                     }
                 }
             }
         }
 
-        // Show locked Pro Bank preview if on Free DB
-        if (!isPro) {
+        // Show locked Pro Bank preview only when Pro is enabled remotely and user is on Free DB
+        if (!isPro && proEnabled && !hasPaidPro) {
             item {
                 Card(
                     shape = RoundedCornerShape(18.dp),
@@ -473,14 +495,14 @@ fun TestSeriesScreen(
                         ) {
                             Icon(Icons.Rounded.Lock, contentDescription = null, tint = AmberAccent)
                             Text(
-                                text = "Pro Question Bank ($proQuestionCount Qs)",
+                                text = "${strings.proBankTitle} ($proQuestionCount ${strings.questionsShort})",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Includes Tamil Heritage, History & Geography, plus expanded Polity, Quant & Science mock series stored in pro_questions.db.",
+                            text = strings.proBankDesc,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

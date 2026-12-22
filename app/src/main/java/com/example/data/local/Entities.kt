@@ -52,6 +52,11 @@ data class LocalUserEntity(
     val mpinHash: String,
     val subscriptionTier: String = "free",
     val lastLoginDate: String = "",
+    val deviceIdHash: String = "",
+    val trialStartMillis: Long = System.currentTimeMillis(),
+    val trialDays: Int = 7,
+    val hasPaidPro: Boolean = false,
+    val lastPaymentId: String = "",
     val updatedAtMillis: Long = System.currentTimeMillis()
 )
 
@@ -111,4 +116,28 @@ data class TranslationCacheEntity(
     val optionD: String,
     val explanation: String,
     val cachedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "payments")
+data class PaymentEntity(
+    @PrimaryKey val paymentId: String,
+    val userId: String,
+    val planType: String, // "monthly" | "annual"
+    val paymentMethod: String, // "upi" | "card" | "netbanking" | "play_billing_demo"
+    val amountInr: Int,
+    val status: String, // "success"
+    val deviceIdHash: String,
+    val timestampMillis: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "contributions")
+data class ContributionEntity(
+    @PrimaryKey val contributionId: String,
+    val userId: String,
+    val category: String, // "question" | "feedback" | "donation"
+    val subject: String,
+    val message: String,
+    val amountInr: Int = 0,
+    val paymentMethod: String = "",
+    val createdAtMillis: Long = System.currentTimeMillis()
 )

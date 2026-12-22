@@ -58,9 +58,11 @@ abstract class ProQuestionDatabase : RoomDatabase() {
         AttemptAnswerEntity::class,
         StarredQuestionEntity::class,
         RemarkEntity::class,
-        TranslationCacheEntity::class
+        TranslationCacheEntity::class,
+        PaymentEntity::class,
+        ContributionEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class AppUserDatabase : RoomDatabase() {

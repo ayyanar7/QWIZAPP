@@ -277,7 +277,7 @@ fun WelcomeAuthScreen(
                     .testTag("continue_registration_button")
             ) {
                 Text(
-                    text = "New user? Continue to Registration",
+                    text = strings.newUserRegister,
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.secondary
                 )
@@ -519,7 +519,7 @@ fun RegistrationScreen(
             ) {
                 Icon(Icons.Rounded.Sms, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Already registered? Verify with OTP")
+                Text(strings.alreadyRegisteredOtp)
             }
         }
     }
@@ -595,7 +595,7 @@ fun OtpVerifyScreen(
             OutlinedTextField(
                 value = contact,
                 onValueChange = { contact = it },
-                label = { Text("Registered Mobile or Email") },
+                label = { Text(strings.registeredContactHint) },
                 leadingIcon = { Icon(Icons.Rounded.PhoneAndroid, contentDescription = null) },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
@@ -644,16 +644,16 @@ fun OtpVerifyScreen(
                             Column {
                                 Text(
                                     text = if (autoDetected) {
-                                        "SMS OTP auto-detected & filled"
+                                        strings.otpAutoDetectedMsg
                                     } else {
-                                        "Demo SMS Preview (listening for OTP...)"
+                                        strings.otpListeningMsg
                                     },
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "Verification code: $expectedOtp",
+                                    text = "${strings.verificationCodeLabel}: $expectedOtp",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -665,7 +665,7 @@ fun OtpVerifyScreen(
                     OutlinedTextField(
                         value = enteredOtp,
                         onValueChange = { enteredOtp = it.filter(Char::isDigit).take(6) },
-                        label = { Text("Enter 6-Digit OTP") },
+                        label = { Text(strings.enterSixDigitOtp) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
@@ -889,7 +889,7 @@ fun MpinLoginScreen(
                     .testTag("forgot_mpin_otp_button")
             ) {
                 Text(
-                    text = "Forgot MPIN? Login with OTP",
+                    text = strings.forgotMpinOtp,
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.secondary
                 )

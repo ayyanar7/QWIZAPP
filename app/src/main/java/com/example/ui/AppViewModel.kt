@@ -14,9 +14,12 @@ import com.example.data.local.AppPreferences
 import com.example.data.local.AppUserDatabase
 import com.example.data.local.AssetQuestionSeeder
 import com.example.data.local.AttemptAnswerEntity
+import com.example.data.local.ContributionEntity
 import com.example.data.local.CryptoUtils
+import com.example.data.local.DeviceIdHelper
 import com.example.data.local.FreeQuestionDatabase
 import com.example.data.local.LocalUserEntity
+import com.example.data.local.PaymentEntity
 import com.example.data.local.ProQuestionDatabase
 import com.example.data.local.QuestionBankDao
 import com.example.data.local.QuestionEntity
@@ -25,6 +28,7 @@ import com.example.data.local.StarredQuestionEntity
 import com.example.data.local.TestAttemptEntity
 import com.example.data.local.TopicEntity
 import com.example.data.local.UserPrefsSnapshot
+import com.example.data.model.AccessStatus
 import com.example.data.model.AppLanguage
 import com.example.data.model.AppScreen
 import com.example.data.model.DifficultyLevel
@@ -105,7 +109,19 @@ data class AppUiState(
     val pendingOtpTarget: String = "",
     val otpAutoDetected: Boolean = false,
     val mpinError: String? = null,
-    val snackbarMessage: String? = null
+    val snackbarMessage: String? = null,
+    // Trial, Device Registry, Remote Control Flags, Payments & Contributions
+    val deviceIdHash: String = "",
+    val proEnabled: Boolean = true,
+    val contributeEnabled: Boolean = true,
+    val defaultTrialDays: Int = 7,
+    val supportUpiId: String = "testpulse@upi",
+    val trialDaysRemaining: Int = 7,
+    val hasPaidPro: Boolean = false,
+    val accessStatus: AccessStatus = AccessStatus.TRIAL_FULL_ACCESS,
+    val effectiveDbTier: String = SubscriptionTier.FREE.value,
+    val paymentBusy: Boolean = false,
+    val contributionBusy: Boolean = false
 )
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
@@ -136,6 +152,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     val remarks: StateFlow<List<RemarkEntity>> = userDao.observeRemarks()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
+    val payments: StateFlow<List<PaymentEntity>> = userDao.observePayments()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
+    val contributions: StateFlow<List<ContributionEntity>> = userDao.observeContributions()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     val speakingId: StateFlow<String?> = ttsManager.speakingId
@@ -189,9 +211,181 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
 
-            val tier = localUser?.subscriptionTier ?: SubscriptionTier.FREE.value
-            loadQuestionBank(tier)
+            syncAccessAndRemoteConfig(localUser)
         }
+    }
+
+    private fun resolveAccessState(
+        hasPaidPro: Boolean,
+        proEnabled: Boolean,
+        trialStartMillis: Long,
+        defaultTrialDays: Int
+    ): Triple<AccessStatus, String, Int> {
+        if (hasPaidPro) {
+            return Triple(AccessStatus.PAID_PRO, SubscriptionTier.PRO.value, 0)
+        }
+        if (!proEnabled) {
+            return Triple(AccessStatus.PRO_DISABLED_FREE, SubscriptionTier.FREE.value, 0)
+        }
+        val dayMs = 86_400_000L
+        val now = System.currentTimeMillis()
+        val start = if (trialStartMillis > 0L) trialStartMillis else now
+        val elapsedDays = ((now - start).coerceAtLeast(0L) / dayMs).toInt()
+        val remaining = (defaultTrialDays - elapsedDays).coerceAtLeast(0)
+        return if (remaining > 0) {
+            Triple(AccessStatus.TRIAL_FULL_ACCESS, SubscriptionTier.PRO.value, remaining)
+        } else {
+            Triple(AccessStatus.FREE_TRIAL_EXPIRED, SubscriptionTier.FREE.value, 0)
+        }
+    }
+
+    private suspend fun syncAccessAndRemoteConfig(localUserInput: LocalUserEntity?) {
+        val now = System.currentTimeMillis()
+        val fallbackUuid = prefs.ensureDeviceFallbackId(UUID.randomUUID().toString())
+        val deviceHash = DeviceIdHelper.getHashedDeviceId(appContext, fallbackUuid)
+        val cachedPrefs = prefs.prefsFlow.first()
+
+        var proEnabled = cachedPrefs.proEnabled
+        var contributeEnabled = cachedPrefs.contributeEnabled
+        var defaultTrialDays = cachedPrefs.defaultTrialDays
+        var supportUpiId = cachedPrefs.supportUpiId
+        var resolvedTrialStart = listOfNotNull(
+            cachedPrefs.trialStartMillis.takeIf { it > 0L },
+            localUserInput?.trialStartMillis?.takeIf { it > 0L }
+        ).minOrNull() ?: now
+
+        val localPayments = withContext(Dispatchers.IO) { userDao.getAllPayments() }
+        var hasPaidPro = localUserInput?.hasPaidPro == true || localPayments.any { it.status == "success" }
+        var latestPaymentId = localUserInput?.lastPaymentId.orEmpty()
+            .ifBlank { localPayments.firstOrNull { it.status == "success" }?.paymentId.orEmpty() }
+
+        if (Firebase.auth.currentUser != null) {
+            // 1. Remote Firebase control document (/appConfig/settings)
+            firestoreRepo.fetchAppConfig().getOrNull()?.let { cfg ->
+                proEnabled = cfg.proEnabled
+                contributeEnabled = cfg.contributeEnabled
+                defaultTrialDays = cfg.defaultTrialDays.toInt().coerceIn(0, 365)
+                supportUpiId = cfg.upiId.ifBlank { supportUpiId }
+                prefs.updateRemoteConfig(
+                    proEnabled = proEnabled,
+                    contributeEnabled = contributeEnabled,
+                    defaultTrialDays = defaultTrialDays,
+                    supportUpiId = supportUpiId
+                )
+            }
+
+            // 2. Blind device hash trial registry (/deviceTrials/{deviceIdHash})
+            firestoreRepo.getOrRegisterDeviceTrial(deviceHash, resolvedTrialStart).getOrNull()?.let { remoteFirst ->
+                if (remoteFirst > 0L && remoteFirst < resolvedTrialStart) {
+                    resolvedTrialStart = remoteFirst
+                }
+            }
+
+            // 3. Remote user profile check
+            firestoreRepo.fetchUserProfile().getOrNull()?.let { remoteProfile ->
+                if (remoteProfile.trialStartMillis > 0L && remoteProfile.trialStartMillis < resolvedTrialStart) {
+                    resolvedTrialStart = remoteProfile.trialStartMillis
+                }
+                if (remoteProfile.hasPaidPro) {
+                    hasPaidPro = true
+                    if (remoteProfile.lastPaymentId.isNotBlank()) {
+                        latestPaymentId = remoteProfile.lastPaymentId
+                    }
+                }
+            }
+
+            // 4. Remote payment records sync into Room DB
+            firestoreRepo.fetchPayments().getOrNull()?.let { remotePayments ->
+                val uid = Firebase.auth.currentUser?.uid.orEmpty()
+                withContext(Dispatchers.IO) {
+                    remotePayments.forEach { rp ->
+                        val pid = rp.id.ifBlank { return@forEach }
+                        if (rp.status == "success") {
+                            hasPaidPro = true
+                            if (latestPaymentId.isBlank()) latestPaymentId = pid
+                        }
+                        userDao.insertPayment(
+                            PaymentEntity(
+                                paymentId = pid,
+                                userId = rp.userId.ifBlank { uid },
+                                planType = rp.planType,
+                                paymentMethod = rp.paymentMethod,
+                                amountInr = rp.amountInr.toInt(),
+                                status = rp.status,
+                                deviceIdHash = rp.deviceIdHash,
+                                timestampMillis = rp.createdAt?.toDate()?.time ?: now
+                            )
+                        )
+                    }
+                }
+            }
+
+            // 5. Remote contributions sync into Room DB
+            firestoreRepo.fetchContributions().getOrNull()?.let { remoteContribs ->
+                val uid = Firebase.auth.currentUser?.uid.orEmpty()
+                withContext(Dispatchers.IO) {
+                    remoteContribs.forEach { rc ->
+                        val cid = rc.id.ifBlank { return@forEach }
+                        userDao.insertContribution(
+                            ContributionEntity(
+                                contributionId = cid,
+                                userId = rc.userId.ifBlank { uid },
+                                category = rc.category,
+                                subject = rc.subject,
+                                message = rc.message,
+                                amountInr = rc.amountInr.toInt(),
+                                paymentMethod = rc.paymentMethod,
+                                createdAtMillis = rc.createdAt?.toDate()?.time ?: now
+                            )
+                        )
+                    }
+                }
+            }
+        }
+
+        prefs.setTrialStartMillis(resolvedTrialStart)
+
+        val (accessStatus, effectiveTier, remainingDays) = resolveAccessState(
+            hasPaidPro = hasPaidPro,
+            proEnabled = proEnabled,
+            trialStartMillis = resolvedTrialStart,
+            defaultTrialDays = defaultTrialDays
+        )
+
+        val updatedUser = localUserInput?.copy(
+            deviceIdHash = deviceHash,
+            trialStartMillis = resolvedTrialStart,
+            trialDays = defaultTrialDays,
+            hasPaidPro = hasPaidPro,
+            lastPaymentId = latestPaymentId,
+            subscriptionTier = effectiveTier
+        )
+        if (updatedUser != null) {
+            withContext(Dispatchers.IO) {
+                userDao.updateTrialInfo(resolvedTrialStart, defaultTrialDays, deviceHash)
+                if (hasPaidPro) {
+                    userDao.updateProPaymentStatus(latestPaymentId.ifBlank { "synced" })
+                } else {
+                    userDao.updateSubscriptionTier(effectiveTier)
+                }
+            }
+        }
+
+        _uiState.update {
+            it.copy(
+                localUser = updatedUser ?: it.localUser,
+                deviceIdHash = deviceHash,
+                proEnabled = proEnabled,
+                contributeEnabled = contributeEnabled,
+                defaultTrialDays = defaultTrialDays,
+                supportUpiId = supportUpiId,
+                trialDaysRemaining = remainingDays,
+                hasPaidPro = hasPaidPro,
+                accessStatus = accessStatus,
+                effectiveDbTier = effectiveTier
+            )
+        }
+        loadQuestionBank(effectiveTier)
     }
 
     fun retryAssetSeed(force: Boolean = false) {
@@ -209,8 +403,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     snackbarMessage = if (result.isSuccess) "Question banks refreshed ($freeCount Free / $proCount Pro)." else null
                 )
             }
-            val tier = _uiState.value.localUser?.subscriptionTier ?: SubscriptionTier.FREE.value
-            loadQuestionBank(tier)
+            loadQuestionBank(_uiState.value.effectiveDbTier)
         }
     }
 
@@ -303,17 +496,20 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     email = remoteProfile.email,
                     mpinHash = remoteProfile.mpinHash,
                     subscriptionTier = remoteProfile.subscriptionTier,
-                    lastLoginDate = CryptoUtils.todayIsoDate()
+                    lastLoginDate = CryptoUtils.todayIsoDate(),
+                    deviceIdHash = remoteProfile.deviceIdHash,
+                    trialStartMillis = remoteProfile.trialStartMillis,
+                    hasPaidPro = remoteProfile.hasPaidPro,
+                    lastPaymentId = remoteProfile.lastPaymentId
                 )
                 withContext(Dispatchers.IO) { userDao.saveUser(synced) }
                 prefs.setLanguage(remoteProfile.preferredLanguage)
                 prefs.setThemeMode(remoteProfile.themeMode)
                 prefs.setAudioEnabled(remoteProfile.audioEnabled)
-                loadQuestionBank(synced.subscriptionTier)
                 loadTranslationCache(remoteProfile.preferredLanguage)
+                syncAccessAndRemoteConfig(synced)
                 _uiState.update {
                     it.copy(
-                        localUser = synced,
                         authBusy = false,
                         screen = AppScreen.MAIN_TABS,
                         activeTab = MainTab.HOME
@@ -321,6 +517,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 }
             } else if (localUser != null && localUser.mobile.isNotBlank() && localUser.mpinHash.isNotBlank()) {
                 val today = CryptoUtils.todayIsoDate()
+                syncAccessAndRemoteConfig(localUser)
                 _uiState.update {
                     it.copy(
                         authBusy = false,
@@ -398,6 +595,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
             val currentPrefs = prefs.prefsFlow.first()
             val uid = Firebase.auth.currentUser?.uid.orEmpty()
+            val now = System.currentTimeMillis()
+            val fallbackUuid = prefs.ensureDeviceFallbackId(UUID.randomUUID().toString())
+            val deviceHash = DeviceIdHelper.getHashedDeviceId(appContext, fallbackUuid)
+            val trialStart = currentPrefs.trialStartMillis.takeIf { it > 0L } ?: now
+            val (initialStatus, initialTier, initialRemaining) = resolveAccessState(
+                hasPaidPro = false,
+                proEnabled = currentPrefs.proEnabled,
+                trialStartMillis = trialStart,
+                defaultTrialDays = currentPrefs.defaultTrialDays
+            )
+
             val entity = LocalUserEntity(
                 firebaseUid = uid,
                 name = name.trim(),
@@ -406,8 +614,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 mobileHash = mobileHash,
                 email = email.trim(),
                 mpinHash = mpinHash,
-                subscriptionTier = SubscriptionTier.FREE.value,
-                lastLoginDate = CryptoUtils.todayIsoDate()
+                subscriptionTier = initialTier,
+                lastLoginDate = CryptoUtils.todayIsoDate(),
+                deviceIdHash = deviceHash,
+                trialStartMillis = trialStart,
+                trialDays = currentPrefs.defaultTrialDays,
+                hasPaidPro = false
             )
 
             withContext(Dispatchers.IO) { userDao.saveUser(entity) }
@@ -423,21 +635,28 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     preferredLanguage = currentPrefs.languageCode,
                     themeMode = currentPrefs.themeMode,
                     audioEnabled = currentPrefs.audioEnabled,
-                    subscriptionTier = entity.subscriptionTier
+                    subscriptionTier = entity.subscriptionTier,
+                    deviceIdHash = deviceHash,
+                    trialStartMillis = trialStart,
+                    hasPaidPro = false
                 )
                 if (fsRes.isFailure) {
                     Log.w(TAG, "Cloud save failed: ${fsRes.exceptionOrNull()?.message}")
                 }
+                firestoreRepo.getOrRegisterDeviceTrial(deviceHash, trialStart)
             }
 
-            loadQuestionBank(entity.subscriptionTier)
+            syncAccessAndRemoteConfig(entity)
             _uiState.update {
                 it.copy(
                     authBusy = false,
-                    localUser = entity,
                     screen = AppScreen.MAIN_TABS,
                     activeTab = MainTab.HOME,
-                    snackbarMessage = "Registration complete! Free Question DB ready."
+                    snackbarMessage = if (initialStatus == AccessStatus.TRIAL_FULL_ACCESS) {
+                        "Welcome! $initialRemaining-day full-access trial activated."
+                    } else {
+                        "Registration complete! Question DB ready."
+                    }
                 )
             }
         }
@@ -502,7 +721,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     email = remote.email,
                     mpinHash = remote.mpinHash,
                     subscriptionTier = remote.subscriptionTier,
-                    lastLoginDate = today
+                    lastLoginDate = today,
+                    deviceIdHash = remote.deviceIdHash,
+                    trialStartMillis = remote.trialStartMillis,
+                    hasPaidPro = remote.hasPaidPro,
+                    lastPaymentId = remote.lastPaymentId
                 )
                 existingLocal != null -> existingLocal.copy(lastLoginDate = today)
                 else -> LocalUserEntity(
@@ -518,11 +741,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
             withContext(Dispatchers.IO) { userDao.saveUser(resolvedUser) }
-            loadQuestionBank(resolvedUser.subscriptionTier)
+            syncAccessAndRemoteConfig(resolvedUser)
             _uiState.update {
                 it.copy(
                     authBusy = false,
-                    localUser = resolvedUser,
                     pendingOtpCode = null,
                     otpAutoDetected = false,
                     screen = AppScreen.MAIN_TABS,
@@ -582,6 +804,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             AppScreen.TEST_RESULT,
             AppScreen.STARRED,
             AppScreen.SUBSCRIPTION,
+            AppScreen.CONTRIBUTE,
             AppScreen.SETTINGS -> _uiState.update { it.copy(screen = AppScreen.MAIN_TABS) }
             AppScreen.OTP_VERIFY -> {
                 val target = if (_uiState.value.localUser != null) AppScreen.MPIN_LOGIN else AppScreen.REGISTER
@@ -795,7 +1018,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     // Starred Questions
     fun toggleStar(question: QuestionEntity) {
-        val currentTier = _uiState.value.localUser?.subscriptionTier ?: SubscriptionTier.FREE.value
+        val currentTier = _uiState.value.effectiveDbTier
         val alreadyStarred = starredRecords.value.any { it.questionId == question.id }
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
@@ -832,7 +1055,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         difficulty: DifficultyLevel = DifficultyLevel.ALL
     ) {
         viewModelScope.launch {
-            val tier = _uiState.value.localUser?.subscriptionTier ?: SubscriptionTier.FREE.value
+            val tier = _uiState.value.effectiveDbTier
             val dao = activeDaoForTier(tier)
             val list = withContext(Dispatchers.IO) {
                 when {
@@ -1015,6 +1238,44 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun openAttemptReport(attempt: TestAttemptEntity) {
+        viewModelScope.launch {
+            val savedAnswers = withContext(Dispatchers.IO) {
+                userDao.getAnswersForAttempt(attempt.attemptId)
+            }
+            if (savedAnswers.isEmpty()) {
+                _uiState.update { it.copy(snackbarMessage = "Detailed answers are not available for this attempt.") }
+                return@launch
+            }
+            val loadedQuestions = mutableListOf<QuestionEntity>()
+            val progressMap = mutableMapOf<String, QuestionAnswerProgress>()
+            withContext(Dispatchers.IO) {
+                savedAnswers.forEach { ans ->
+                    val q = activeDaoForTier(attempt.dbTier).getQuestionById(ans.questionId)
+                        ?: freeDb.questionDao().getQuestionById(ans.questionId)
+                        ?: proDb.questionDao().getQuestionById(ans.questionId)
+                    if (q != null) {
+                        loadedQuestions += q
+                        progressMap[q.id] = QuestionAnswerProgress(
+                            selectedOption = ans.selectedOption,
+                            isMarkedForReview = ans.isMarked
+                        )
+                    }
+                }
+            }
+            if (loadedQuestions.isEmpty()) {
+                _uiState.update { it.copy(snackbarMessage = "Questions for this attempt could not be loaded.") }
+                return@launch
+            }
+            _uiState.update {
+                it.copy(
+                    lastResult = LastTestResult(attempt, loadedQuestions, progressMap),
+                    screen = AppScreen.TEST_RESULT
+                )
+            }
+        }
+    }
+
     // Remarks
     fun saveRemark(existingId: String?, title: String, note: String, topicId: String) {
         if (title.isBlank() || note.isBlank()) return
@@ -1048,6 +1309,113 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // Pro Payment Checkout (Demo) — stores payment in BOTH Room & Firestore and unlocks Pro DB
+    fun processProPayment(planType: String, paymentMethod: String, amountInr: Int, successMessage: String) {
+        if (_uiState.value.paymentBusy) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(paymentBusy = true) }
+            delay(900L) // Brief simulated processing feedback
+            val paymentId = "pay_${UUID.randomUUID().toString().replace("-", "").take(14)}"
+            val uid = Firebase.auth.currentUser?.uid.orEmpty().ifBlank { _uiState.value.localUser?.firebaseUid.orEmpty() }
+            val deviceHash = _uiState.value.deviceIdHash
+            val now = System.currentTimeMillis()
+
+            val record = PaymentEntity(
+                paymentId = paymentId,
+                userId = uid.ifBlank { "local_user" },
+                planType = planType,
+                paymentMethod = paymentMethod,
+                amountInr = amountInr,
+                status = "success",
+                deviceIdHash = deviceHash,
+                timestampMillis = now
+            )
+
+            withContext(Dispatchers.IO) {
+                userDao.insertPayment(record)
+                userDao.updateProPaymentStatus(paymentId, now)
+            }
+
+            if (Firebase.auth.currentUser != null) {
+                val fsRes = firestoreRepo.recordPayment(
+                    paymentId = paymentId,
+                    planType = planType,
+                    paymentMethod = paymentMethod,
+                    amountInr = amountInr,
+                    deviceIdHash = deviceHash
+                )
+                if (fsRes.isFailure) {
+                    Log.w(TAG, "Payment cloud sync failed: ${fsRes.exceptionOrNull()?.message}")
+                }
+            }
+
+            val updatedUser = _uiState.value.localUser?.copy(
+                subscriptionTier = SubscriptionTier.PRO.value,
+                hasPaidPro = true,
+                lastPaymentId = paymentId,
+                updatedAtMillis = now
+            )
+            loadQuestionBank(SubscriptionTier.PRO.value)
+            _uiState.update {
+                it.copy(
+                    paymentBusy = false,
+                    localUser = updatedUser,
+                    hasPaidPro = true,
+                    accessStatus = AccessStatus.PAID_PRO,
+                    effectiveDbTier = SubscriptionTier.PRO.value,
+                    trialDaysRemaining = 0,
+                    snackbarMessage = successMessage,
+                    screen = if (it.screen == AppScreen.SUBSCRIPTION) AppScreen.MAIN_TABS else it.screen
+                )
+            }
+        }
+    }
+
+    // Contributions (question suggestions, feedback, voluntary demo donations)
+    fun submitContribution(
+        category: String,
+        subject: String,
+        message: String,
+        amountInr: Int,
+        paymentMethod: String,
+        successMessage: String
+    ) {
+        if (subject.isBlank() || message.isBlank() || _uiState.value.contributionBusy) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(contributionBusy = true) }
+            val contribId = "cnt_${UUID.randomUUID().toString().replace("-", "").take(14)}"
+            val uid = Firebase.auth.currentUser?.uid.orEmpty().ifBlank { _uiState.value.localUser?.firebaseUid.orEmpty() }
+            val now = System.currentTimeMillis()
+            val entity = ContributionEntity(
+                contributionId = contribId,
+                userId = uid.ifBlank { "local_user" },
+                category = category,
+                subject = subject.trim().take(120),
+                message = message.trim().take(1500),
+                amountInr = amountInr.coerceAtLeast(0),
+                paymentMethod = paymentMethod.take(40),
+                createdAtMillis = now
+            )
+            withContext(Dispatchers.IO) { userDao.insertContribution(entity) }
+            if (Firebase.auth.currentUser != null) {
+                firestoreRepo.saveContribution(
+                    contributionId = contribId,
+                    category = entity.category,
+                    subject = entity.subject,
+                    message = entity.message,
+                    amountInr = entity.amountInr,
+                    paymentMethod = entity.paymentMethod
+                )
+            }
+            _uiState.update {
+                it.copy(
+                    contributionBusy = false,
+                    snackbarMessage = successMessage
+                )
+            }
+        }
+    }
+
     // Subscription Tier Upgrade (switches separate Room question database!)
     fun setSubscriptionTier(tier: SubscriptionTier) {
         viewModelScope.launch {
@@ -1066,6 +1434,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.update {
                 it.copy(
                     localUser = updated,
+                    effectiveDbTier = tier.value,
                     snackbarMessage = msg,
                     screen = if (it.screen == AppScreen.SUBSCRIPTION) AppScreen.MAIN_TABS else it.screen
                 )

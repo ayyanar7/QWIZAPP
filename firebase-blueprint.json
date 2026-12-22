@@ -16,6 +16,10 @@
         "themeMode": { "type": "string", "enum": ["system", "light", "dark"] },
         "audioEnabled": { "type": "boolean" },
         "subscriptionTier": { "type": "string", "enum": ["free", "pro"] },
+        "deviceIdHash": { "type": "string", "description": "Privacy-safe SHA-256 hash of ANDROID_ID (Play-compliant alternative to IMEI/MAC)" },
+        "trialStartMillis": { "type": "integer", "description": "Epoch ms when the user/device trial started" },
+        "hasPaidPro": { "type": "boolean", "description": "Whether the user has completed a Pro payment" },
+        "lastPaymentId": { "type": "string", "description": "Latest successful payment document ID" },
         "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()" },
         "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()" }
       },
@@ -34,6 +38,58 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "AppConfig": {
+      "title": "AppConfig",
+      "description": "Remote admin control flags managed in Firebase Console (read-only for clients)",
+      "type": "object",
+      "properties": {
+        "proEnabled": { "type": "boolean", "description": "Set false to hide Pro UI and payment options app-wide" },
+        "defaultTrialDays": { "type": "integer", "description": "Default full-access trial days for new users/devices" },
+        "contributeEnabled": { "type": "boolean", "description": "Whether the Contribute section is visible" },
+        "upiId": { "type": "string", "description": "Optional support UPI handle for demo checkout" }
+      }
+    },
+    "DeviceTrial": {
+      "title": "DeviceTrial",
+      "description": "Blind SHA-256 device ID trial registry to track full-access trial start date",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "firstAccessMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "firstAccessMillis", "createdAt"]
+    },
+    "PaymentRecord": {
+      "title": "PaymentRecord",
+      "description": "Stored Pro unlock payment record (demo checkout)",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "planType": { "type": "string", "enum": ["monthly", "annual"] },
+        "paymentMethod": { "type": "string", "enum": ["upi", "card", "netbanking", "play_billing_demo"] },
+        "amountInr": { "type": "integer" },
+        "status": { "type": "string", "enum": ["success"] },
+        "deviceIdHash": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "planType", "paymentMethod", "amountInr", "status", "createdAt"]
+    },
+    "Contribution": {
+      "title": "Contribution",
+      "description": "User question suggestions, feedback, or voluntary demo support donations",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "category": { "type": "string", "enum": ["question", "feedback", "donation"] },
+        "subject": { "type": "string" },
+        "message": { "type": "string" },
+        "amountInr": { "type": "integer" },
+        "paymentMethod": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "category", "subject", "message", "amountInr", "createdAt"]
     },
     "MobileHashIndex": {
       "title": "MobileHashIndex",
@@ -107,13 +163,29 @@
     }
   },
   "firestore": {
+    "/appConfig/{docId}": {
+      "schema": { "$ref": "#/entities/AppConfig" },
+      "description": "Read-only remote control flags (settings doc controls proEnabled, defaultTrialDays, contributeEnabled, upiId)"
+    },
+    "/deviceTrials/{deviceIdHash}": {
+      "schema": { "$ref": "#/entities/DeviceTrial" },
+      "description": "Blind SHA-256 device trial start registry"
+    },
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "Private user registration record, MPIN hash, subscription tier, and preferences"
+      "description": "Private user registration record, MPIN hash, subscription tier, trial metadata, and preferences"
     },
     "/mobileHashes/{mobileHash}": {
       "schema": { "$ref": "#/entities/MobileHashIndex" },
       "description": "PII-free SHA-256 mobile hash registry to prevent duplicate registrations"
+    },
+    "/users/{userId}/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/PaymentRecord" },
+      "description": "Owner-isolated Pro payment history records"
+    },
+    "/users/{userId}/contributions/{contributionId}": {
+      "schema": { "$ref": "#/entities/Contribution" },
+      "description": "User contributions (questions, feedback, demo donations)"
     },
     "/users/{userId}/attempts/{attemptId}": {
       "schema": { "$ref": "#/entities/TestAttempt" },

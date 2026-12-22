@@ -23,6 +23,12 @@ interface UserDao {
     @Query("UPDATE local_user SET subscriptionTier = :tier, updatedAtMillis = :now WHERE id = 1")
     suspend fun updateSubscriptionTier(tier: String, now: Long = System.currentTimeMillis())
 
+    @Query("UPDATE local_user SET subscriptionTier = 'pro', hasPaidPro = 1, lastPaymentId = :paymentId, updatedAtMillis = :now WHERE id = 1")
+    suspend fun updateProPaymentStatus(paymentId: String, now: Long = System.currentTimeMillis())
+
+    @Query("UPDATE local_user SET trialStartMillis = :trialStartMillis, trialDays = :trialDays, deviceIdHash = :deviceIdHash, updatedAtMillis = :now WHERE id = 1")
+    suspend fun updateTrialInfo(trialStartMillis: Long, trialDays: Int, deviceIdHash: String, now: Long = System.currentTimeMillis())
+
     @Query("DELETE FROM local_user")
     suspend fun clearUser()
 
@@ -71,4 +77,21 @@ interface UserDao {
 
     @Query("SELECT * FROM translation_cache WHERE targetLanguage = :targetLang")
     suspend fun getTranslationsForLanguage(targetLang: String): List<TranslationCacheEntity>
+
+    // Payments
+    @Query("SELECT * FROM payments ORDER BY timestampMillis DESC")
+    fun observePayments(): Flow<List<PaymentEntity>>
+
+    @Query("SELECT * FROM payments ORDER BY timestampMillis DESC")
+    suspend fun getAllPayments(): List<PaymentEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertPayment(payment: PaymentEntity)
+
+    // Contributions
+    @Query("SELECT * FROM contributions ORDER BY createdAtMillis DESC")
+    fun observeContributions(): Flow<List<ContributionEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertContribution(contribution: ContributionEntity)
 }

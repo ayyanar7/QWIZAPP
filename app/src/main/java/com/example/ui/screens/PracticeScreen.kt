@@ -187,7 +187,7 @@ fun PracticeScreen(
                 Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Spacer(modifier = Modifier.height(36.dp))
                     Text(
-                        text = "No questions found for this subject, topic & difficulty.",
+                        text = strings.noQuestionsMatch,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -196,7 +196,7 @@ fun PracticeScreen(
         } else {
             item {
                 Text(
-                    text = "${filtered.size} matching questions",
+                    text = "${filtered.size} ${strings.matchingQuestions}",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

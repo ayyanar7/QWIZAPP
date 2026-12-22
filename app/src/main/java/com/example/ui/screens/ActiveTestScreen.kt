@@ -113,7 +113,7 @@ fun ActiveTestScreen(
             title = { Text(strings.submitTest) },
             text = {
                 Text(
-                    "Attended: ${testState.answeredCount}  •  Not Attended: ${testState.notAnsweredCount}  •  Marked: ${testState.markedCount}"
+                    "${strings.attendedLabel}: ${testState.answeredCount}  •  ${strings.notAnswered}: ${testState.notAnsweredCount}  •  ${strings.marked}: ${testState.markedCount}"
                 )
             },
             confirmButton = {
@@ -134,13 +134,13 @@ fun ActiveTestScreen(
     if (showExitDialog) {
         AlertDialog(
             onDismissRequest = { showExitDialog = false },
-            title = { Text("Leave Test?") },
-            text = { Text("Your current attempt will not be saved unless you submit.") },
+            title = { Text(strings.leaveTestTitle) },
+            text = { Text(strings.leaveTestDesc) },
             confirmButton = {
                 Button(onClick = {
                     showExitDialog = false
                     onExitTest()
-                }) { Text("Leave") }
+                }) { Text(strings.leaveLabel) }
             },
             dismissButton = {
                 TextButton(onClick = { showExitDialog = false }) { Text(strings.cancel) }
@@ -162,9 +162,9 @@ fun ActiveTestScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    PaletteLegendChip("Answered (${testState.answeredCount})", EmeraldSuccess)
-                    PaletteLegendChip("Marked (${testState.markedCount})", AmberAccent)
-                    PaletteLegendChip("Skipped (${testState.notAnsweredCount})", MaterialTheme.colorScheme.outline)
+                    PaletteLegendChip("${strings.answered} (${testState.answeredCount})", EmeraldSuccess)
+                    PaletteLegendChip("${strings.marked} (${testState.markedCount})", AmberAccent)
+                    PaletteLegendChip("${strings.skippedLabel} (${testState.notAnsweredCount})", MaterialTheme.colorScheme.outline)
                 }
                 Spacer(modifier = Modifier.height(16.dp))
                 LazyVerticalGrid(
@@ -267,7 +267,7 @@ fun ActiveTestScreen(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "Attended: ${testState.answeredCount}  •  Left: ${testState.notAnsweredCount}  •  Marked: ${testState.markedCount}",
+                text = "${strings.attendedLabel}: ${testState.answeredCount}  •  ${strings.leftLabel}: ${testState.notAnsweredCount}  •  ${strings.marked}: ${testState.markedCount}",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -343,7 +343,7 @@ fun ActiveTestScreen(
                         onClick = onClearAnswer,
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.height(48.dp)
-                    ) { Text("Clear") }
+                    ) { Text(strings.clearLabel) }
                 }
             }
         }

@@ -101,6 +101,13 @@ data class QuestionAnswerProgress(
     val isMarkedForReview: Boolean = false
 )
 
+enum class AccessStatus {
+    PAID_PRO,
+    TRIAL_FULL_ACCESS,
+    FREE_TRIAL_EXPIRED,
+    PRO_DISABLED_FREE
+}
+
 enum class AppScreen {
     LOADING,
     AUTH_WELCOME,
@@ -112,6 +119,7 @@ enum class AppScreen {
     TEST_RESULT,
     STARRED,
     SUBSCRIPTION,
+    CONTRIBUTE,
     SETTINGS
 }
 

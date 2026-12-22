@@ -137,11 +137,11 @@ fun DbTierBadge(
 }
 
 @Composable
-fun DifficultyBadge(difficulty: String, modifier: Modifier = Modifier) {
+fun DifficultyBadge(difficulty: String, strings: AppStrings, modifier: Modifier = Modifier) {
     val (bg, fg, label) = when (difficulty.lowercase()) {
-        "easy" -> Triple(EmeraldSuccess.copy(alpha = 0.16f), EmeraldSuccess, "Easy")
-        "moderate" -> Triple(MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.85f), MaterialTheme.colorScheme.onTertiaryContainer, "Moderate")
-        "difficult" -> Triple(CrimsonError.copy(alpha = 0.16f), MaterialTheme.colorScheme.error, "Difficult")
+        "easy" -> Triple(EmeraldSuccess.copy(alpha = 0.16f), EmeraldSuccess, strings.easy)
+        "moderate" -> Triple(MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.85f), MaterialTheme.colorScheme.onTertiaryContainer, strings.moderate)
+        "difficult" -> Triple(CrimsonError.copy(alpha = 0.16f), MaterialTheme.colorScheme.error, strings.difficult)
         else -> Triple(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant, difficulty)
     }
     Surface(modifier = modifier, shape = RoundedCornerShape(8.dp), color = bg) {
@@ -209,7 +209,7 @@ fun QuestionCard(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }
-                    DifficultyBadge(display.difficulty)
+                    DifficultyBadge(display.difficulty, strings)
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -288,7 +288,7 @@ fun QuestionCard(
                             )
                             Text(
                                 text = if (display.isTranslated) {
-                                    "Translated to ${targetLanguage.fullName} • Refresh"
+                                    strings.translatedRefreshLabel
                                 } else {
                                     "${strings.translateLabel} (${AppLanguage.fromCode(display.sourceLanguage).fullName} → ${targetLanguage.fullName})"
                                 },
@@ -338,7 +338,7 @@ fun QuestionCard(
                             )
                         }
                         Text(
-                            text = "Reference diagram attached (${display.imageId})",
+                            text = "${strings.referenceDiagramLabel} (${display.imageId})",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -438,7 +438,7 @@ fun QuestionCard(
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Text(
-                            text = "Answer: Option ${display.correctAnswer}",
+                            text = "${strings.explanationLabel}: ${display.correctAnswer}",
                             style = MaterialTheme.typography.labelLarge,
                             color = EmeraldSuccess
                         )

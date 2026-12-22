@@ -21,8 +21,57 @@ data class FirestoreUserProfile(
     val themeMode: String = "system",
     val audioEnabled: Boolean = true,
     val subscriptionTier: String = "free",
+    val deviceIdHash: String = "",
+    val trialStartMillis: Long = 0L,
+    val hasPaidPro: Boolean = false,
+    val lastPaymentId: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
+)
+
+@Keep
+@IgnoreExtraProperties
+data class FirestoreAppConfig(
+    @DocumentId val id: String = "",
+    val proEnabled: Boolean = true,
+    val defaultTrialDays: Long = 7L,
+    val contributeEnabled: Boolean = true,
+    val upiId: String = "testpulse@upi"
+)
+
+@Keep
+@IgnoreExtraProperties
+data class FirestoreDeviceTrial(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val firstAccessMillis: Long = 0L,
+    @ServerTimestamp val createdAt: Timestamp? = null
+)
+
+@Keep
+@IgnoreExtraProperties
+data class FirestorePaymentRecord(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val planType: String = "annual",
+    val paymentMethod: String = "upi",
+    val amountInr: Long = 0L,
+    val status: String = "success",
+    val deviceIdHash: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null
+)
+
+@Keep
+@IgnoreExtraProperties
+data class FirestoreContribution(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val category: String = "feedback",
+    val subject: String = "",
+    val message: String = "",
+    val amountInr: Long = 0L,
+    val paymentMethod: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null
 )
 
 @Keep

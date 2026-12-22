@@ -58,12 +58,42 @@ service cloud.firestore {
              isValidTheme(data.themeMode) &&
              data.audioEnabled is bool &&
              isValidTier(data.subscriptionTier) &&
+             (!('deviceIdHash' in data) || isValidSha256(data.deviceIdHash)) &&
+             (!('trialStartMillis' in data) || (data.trialStartMillis is int && data.trialStartMillis >= 0)) &&
+             (!('hasPaidPro' in data) || data.hasPaidPro is bool) &&
+             (!('lastPaymentId' in data) || (data.lastPaymentId is string && data.lastPaymentId.size() <= 128)) &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
 
     function isValidMobileHashIndex(data) {
       return data.userId is string && data.userId == request.auth.uid &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidDeviceTrialIndex(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.firstAccessMillis is int && data.firstAccessMillis > 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidPaymentRecord(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.planType is string && data.planType in ['monthly', 'annual'] &&
+             data.paymentMethod is string && data.paymentMethod in ['upi', 'card', 'netbanking', 'play_billing_demo'] &&
+             data.amountInr is int && data.amountInr > 0 && data.amountInr <= 100000 &&
+             data.status is string && data.status in ['success'] &&
+             (!('deviceIdHash' in data) || isValidSha256(data.deviceIdHash)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidContribution(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.category is string && data.category in ['question', 'feedback', 'donation'] &&
+             data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 120 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 1500 &&
+             data.amountInr is int && data.amountInr >= 0 && data.amountInr <= 100000 &&
+             (!('paymentMethod' in data) || (data.paymentMethod is string && data.paymentMethod.size() <= 40)) &&
              data.createdAt is timestamp && data.createdAt <= request.time;
     }
 
@@ -99,6 +129,13 @@ service cloud.firestore {
              data.createdAt is timestamp && data.createdAt <= request.time;
     }
 
+    // Remote app control flags (read-only for clients; admin updates in Firebase Console)
+    match /appConfig/{docId} {
+      allow get: if isSignedIn() && isValidId(docId);
+      allow list: if false;
+      allow write: if false;
+    }
+
     // Blind SHA-256 mobile hash registry for duplicate check (no PII, no list)
     match /mobileHashes/{mobileHash} {
       allow get: if isSignedIn() && isValidSha256(mobileHash);
@@ -110,6 +147,19 @@ service cloud.firestore {
                        isValidMobileHashIndex(incoming());
       allow update: if false;
       allow delete: if isSignedIn() && isValidSha256(mobileHash) && existing().userId == request.auth.uid;
+    }
+
+    // Blind SHA-256 device ID trial registry (privacy-safe replacement for MAC/IMEI)
+    match /deviceTrials/{deviceIdHash} {
+      allow get: if isSignedIn() && isValidSha256(deviceIdHash);
+      allow list: if false;
+      allow create: if isSignedIn() &&
+                       isValidSha256(deviceIdHash) &&
+                       incoming().keys().hasAll(['userId', 'firstAccessMillis', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'firstAccessMillis', 'createdAt']) &&
+                       isValidDeviceTrialIndex(incoming());
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidSha256(deviceIdHash) && existing().userId == request.auth.uid;
     }
 
     // User profile & preferences (strictly owner-isolated)
@@ -127,7 +177,8 @@ service cloud.firestore {
                        incoming().keys().hasOnly([
                          'userId', 'name', 'dob', 'mobile', 'mobileHash', 'email',
                          'mpinHash', 'preferredLanguage', 'themeMode', 'audioEnabled',
-                         'subscriptionTier', 'createdAt', 'updatedAt'
+                         'subscriptionTier', 'deviceIdHash', 'trialStartMillis',
+                         'hasPaidPro', 'lastPaymentId', 'createdAt', 'updatedAt'
                        ]) &&
                        isValidUserProfile(incoming());
 
@@ -139,10 +190,47 @@ service cloud.firestore {
                        incoming().diff(existing()).affectedKeys().hasOnly([
                          'name', 'dob', 'mobile', 'mobileHash', 'email', 'mpinHash',
                          'preferredLanguage', 'themeMode', 'audioEnabled',
-                         'subscriptionTier', 'updatedAt'
+                         'subscriptionTier', 'deviceIdHash', 'trialStartMillis',
+                         'hasPaidPro', 'lastPaymentId', 'updatedAt'
                        ]);
 
       allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Payment transaction records (owner-isolated, append-only)
+      match /payments/{paymentId} {
+        allow get: if isOwner(userId) && isValidId(paymentId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(paymentId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'planType', 'paymentMethod', 'amountInr', 'status', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'planType', 'paymentMethod', 'amountInr', 'status',
+                           'deviceIdHash', 'createdAt'
+                         ]) &&
+                         isValidPaymentRecord(incoming());
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(paymentId);
+      }
+
+      // User contributions (question suggestions, feedback, voluntary demo donations)
+      match /contributions/{contributionId} {
+        allow get: if isOwner(userId) && isValidId(contributionId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(contributionId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'category', 'subject', 'message', 'amountInr', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'category', 'subject', 'message', 'amountInr',
+                           'paymentMethod', 'createdAt'
+                         ]) &&
+                         isValidContribution(incoming());
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(contributionId);
+      }
 
       // Test series attempt summaries
       match /attempts/{attemptId} {

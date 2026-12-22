@@ -60,6 +60,48 @@ class FirestoreRepository(private val db: FirebaseFirestore) {
         }
     }
 
+    suspend fun fetchAppConfig(): Result<FirestoreAppConfig?> {
+        val path = "appConfig/settings"
+        return try {
+            requireUserId()
+            val doc = db.collection("appConfig").document("settings").get().await()
+            if (!doc.exists()) return Result.success(null)
+            Result.success(doc.toObject(FirestoreAppConfig::class.java))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.GET, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun getOrRegisterDeviceTrial(deviceIdHash: String, nowMillis: Long): Result<Long> {
+        val path = "deviceTrials/$deviceIdHash"
+        return try {
+            val uid = requireUserId()
+            val docRef = db.collection("deviceTrials").document(deviceIdHash)
+            val snap = docRef.get().await()
+            if (snap.exists()) {
+                val existing = snap.getLong("firstAccessMillis") ?: nowMillis
+                Result.success(existing)
+            } else {
+                docRef.set(
+                    mapOf(
+                        "userId" to uid,
+                        "firstAccessMillis" to nowMillis,
+                        "createdAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+                Result.success(nowMillis)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
+
     suspend fun registerUserWithMobileIndex(
         name: String,
         dob: String,
@@ -70,7 +112,10 @@ class FirestoreRepository(private val db: FirebaseFirestore) {
         preferredLanguage: String,
         themeMode: String,
         audioEnabled: Boolean,
-        subscriptionTier: String
+        subscriptionTier: String,
+        deviceIdHash: String = "",
+        trialStartMillis: Long = System.currentTimeMillis(),
+        hasPaidPro: Boolean = false
     ): Result<Unit> {
         var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}"
         return try {
@@ -79,7 +124,7 @@ class FirestoreRepository(private val db: FirebaseFirestore) {
             val hashRef = db.collection("mobileHashes").document(mobileHash)
             path = userRef.path
 
-            val userPayload = mapOf(
+            val userPayload = mutableMapOf<String, Any>(
                 "userId" to uid,
                 "name" to name.trim().take(100),
                 "dob" to dob.trim().take(20),
@@ -91,9 +136,14 @@ class FirestoreRepository(private val db: FirebaseFirestore) {
                 "themeMode" to themeMode,
                 "audioEnabled" to audioEnabled,
                 "subscriptionTier" to subscriptionTier,
+                "trialStartMillis" to trialStartMillis,
+                "hasPaidPro" to hasPaidPro,
                 "createdAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
+            if (deviceIdHash.length == 64) {
+                userPayload["deviceIdHash"] = deviceIdHash
+            }
             val hashPayload = mapOf(
                 "userId" to uid,
                 "createdAt" to FieldValue.serverTimestamp()
@@ -106,22 +156,23 @@ class FirestoreRepository(private val db: FirebaseFirestore) {
             }
             val existingUser = userRef.get().await()
             if (existingUser.exists()) {
-                batch.update(
-                    userRef,
-                    mapOf(
-                        "name" to name.trim().take(100),
-                        "dob" to dob.trim().take(20),
-                        "mobile" to mobile.trim().take(20),
-                        "mobileHash" to mobileHash,
-                        "email" to email.trim().take(150),
-                        "mpinHash" to mpinHash,
-                        "preferredLanguage" to preferredLanguage,
-                        "themeMode" to themeMode,
-                        "audioEnabled" to audioEnabled,
-                        "subscriptionTier" to subscriptionTier,
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    )
+                val updates = mutableMapOf<String, Any>(
+                    "name" to name.trim().take(100),
+                    "dob" to dob.trim().take(20),
+                    "mobile" to mobile.trim().take(20),
+                    "mobileHash" to mobileHash,
+                    "email" to email.trim().take(150),
+                    "mpinHash" to mpinHash,
+                    "preferredLanguage" to preferredLanguage,
+                    "themeMode" to themeMode,
+                    "audioEnabled" to audioEnabled,
+                    "subscriptionTier" to subscriptionTier,
+                    "updatedAt" to FieldValue.serverTimestamp()
                 )
+                if (deviceIdHash.length == 64) {
+                    updates["deviceIdHash"] = deviceIdHash
+                }
+                batch.update(userRef, updates)
             } else {
                 batch.set(userRef, userPayload)
             }
@@ -139,7 +190,11 @@ class FirestoreRepository(private val db: FirebaseFirestore) {
         preferredLanguage: String? = null,
         themeMode: String? = null,
         audioEnabled: Boolean? = null,
-        subscriptionTier: String? = null
+        subscriptionTier: String? = null,
+        deviceIdHash: String? = null,
+        trialStartMillis: Long? = null,
+        hasPaidPro: Boolean? = null,
+        lastPaymentId: String? = null
     ): Result<Unit> {
         var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}"
         return try {
@@ -151,12 +206,131 @@ class FirestoreRepository(private val db: FirebaseFirestore) {
             themeMode?.let { updates["themeMode"] = it }
             audioEnabled?.let { updates["audioEnabled"] = it }
             subscriptionTier?.let { updates["subscriptionTier"] = it }
+            deviceIdHash?.takeIf { it.length == 64 }?.let { updates["deviceIdHash"] = it }
+            trialStartMillis?.let { updates["trialStartMillis"] = it }
+            hasPaidPro?.let { updates["hasPaidPro"] = it }
+            lastPaymentId?.takeIf { it.isNotBlank() }?.let { updates["lastPaymentId"] = it.take(128) }
             userRef.update(updates).await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun recordPayment(
+        paymentId: String,
+        planType: String,
+        paymentMethod: String,
+        amountInr: Int,
+        deviceIdHash: String
+    ): Result<Unit> {
+        var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}/payments/$paymentId"
+        return try {
+            val uid = requireUserId()
+            val userRef = db.collection("users").document(uid)
+            val payRef = userRef.collection("payments").document(paymentId)
+            path = payRef.path
+
+            val payload = mutableMapOf<String, Any>(
+                "userId" to uid,
+                "planType" to planType,
+                "paymentMethod" to paymentMethod,
+                "amountInr" to amountInr,
+                "status" to "success",
+                "createdAt" to FieldValue.serverTimestamp()
+            )
+            if (deviceIdHash.length == 64) {
+                payload["deviceIdHash"] = deviceIdHash
+            }
+
+            val batch = db.batch()
+            batch.set(payRef, payload)
+            val userSnap = userRef.get().await()
+            if (userSnap.exists()) {
+                val updates = mutableMapOf<String, Any>(
+                    "subscriptionTier" to "pro",
+                    "hasPaidPro" to true,
+                    "lastPaymentId" to paymentId,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+                if (deviceIdHash.length == 64) {
+                    updates["deviceIdHash"] = deviceIdHash
+                }
+                batch.update(userRef, updates)
+            }
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun fetchPayments(): Result<List<FirestorePaymentRecord>> {
+        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
+        val path = "users/$uid/payments"
+        return try {
+            val snap = db.collection("users").document(uid).collection("payments").get().await()
+            val list = snap.toObjects(FirestorePaymentRecord::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+            Result.success(list)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.LIST, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun saveContribution(
+        contributionId: String,
+        category: String,
+        subject: String,
+        message: String,
+        amountInr: Int,
+        paymentMethod: String
+    ): Result<Unit> {
+        var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}/contributions/$contributionId"
+        return try {
+            val uid = requireUserId()
+            val docRef = db.collection("users").document(uid).collection("contributions").document(contributionId)
+            path = docRef.path
+            val payload = mutableMapOf<String, Any>(
+                "userId" to uid,
+                "category" to category,
+                "subject" to subject.trim().take(120),
+                "message" to message.trim().take(1500),
+                "amountInr" to amountInr.coerceAtLeast(0),
+                "createdAt" to FieldValue.serverTimestamp()
+            )
+            if (paymentMethod.isNotBlank()) {
+                payload["paymentMethod"] = paymentMethod.take(40)
+            }
+            docRef.set(payload).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.CREATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun fetchContributions(): Result<List<FirestoreContribution>> {
+        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
+        val path = "users/$uid/contributions"
+        return try {
+            val snap = db.collection("users").document(uid).collection("contributions").get().await()
+            val list = snap.toObjects(FirestoreContribution::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+            Result.success(list)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.LIST, path)
             Result.failure(e)
         }
     }

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.VolunteerActivism
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -49,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import com.example.data.auth.signOutGoogle
+import com.example.data.local.DeviceIdHelper
 import com.example.data.local.LocalUserEntity
 import com.example.data.local.UserPrefsSnapshot
 import com.example.data.model.AppLanguage
@@ -62,6 +64,11 @@ import com.example.ui.theme.CrimsonError
 fun SettingsScreen(
     localUser: LocalUserEntity?,
     prefs: UserPrefsSnapshot,
+    isPro: Boolean,
+    hasPaidPro: Boolean,
+    proEnabled: Boolean,
+    contributeEnabled: Boolean,
+    deviceIdHash: String,
     subjects: List<SubjectSummary>,
     freeCount: Int,
     proCount: Int,
@@ -72,6 +79,7 @@ fun SettingsScreen(
     onSetAudioEnabled: (Boolean) -> Unit,
     onSetSpeechRate: (Float) -> Unit,
     onOpenSubscription: () -> Unit,
+    onOpenContribute: () -> Unit,
     onReseedDatabases: () -> Unit,
     onSignedOut: () -> Unit,
     onBack: () -> Unit
@@ -81,7 +89,6 @@ fun SettingsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember { CredentialManager.create(context) }
-    val isPro = localUser?.subscriptionTier == "pro"
 
     Column(
         modifier = Modifier
@@ -125,6 +132,14 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    if (deviceIdHash.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            "${strings.deviceRegisteredLabel}: ${DeviceIdHelper.shortDisplayId(deviceIdHash)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
             }
 
@@ -138,10 +153,15 @@ fun SettingsScreen(
                     Text(strings.themeTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ThemeMode.entries.forEach { mode ->
+                            val modeLabel = when (mode) {
+                                ThemeMode.SYSTEM -> strings.themeSystem
+                                ThemeMode.LIGHT -> strings.themeLight
+                                ThemeMode.DARK -> strings.themeDark
+                            }
                             FilterChip(
                                 selected = prefs.themeMode == mode.value,
                                 onClick = { onSetTheme(mode.value) },
-                                label = { Text(mode.label) },
+                                label = { Text(modeLabel) },
                                 modifier = Modifier.testTag("theme_chip_${mode.value}")
                             )
                         }
@@ -242,22 +262,27 @@ fun SettingsScreen(
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Rounded.Storage, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Text("Question Databases", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(strings.questionDatabases, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     }
                     Text(
-                        "Active: ${if (isPro) "pro_questions.db ($proCount Qs)" else "free_questions.db ($freeCount Qs)"}\nFree seeded: ${prefs.freeSeedDone}  •  Pro seeded: ${prefs.proSeedDone}",
+                        "${strings.activeLabel}: ${if (isPro) "pro_questions.db ($proCount ${strings.questionsShort})" else "free_questions.db ($freeCount ${strings.questionsShort})"}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(
-                            onClick = onOpenSubscription,
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.weight(1f).height(48.dp)
-                        ) {
-                            Icon(Icons.Rounded.WorkspacePremium, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(if (isPro) "Manage" else "Upgrade")
+                        if (proEnabled || hasPaidPro) {
+                            OutlinedButton(
+                                onClick = onOpenSubscription,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("settings_subscription_button")
+                            ) {
+                                Icon(Icons.Rounded.WorkspacePremium, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(if (hasPaidPro) strings.manageLabel else strings.upgradeLabel)
+                            }
                         }
                         OutlinedButton(
                             onClick = onReseedDatabases,
@@ -266,7 +291,21 @@ fun SettingsScreen(
                         ) {
                             Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Re-seed")
+                            Text(strings.reseedLabel)
+                        }
+                    }
+                    if (contributeEnabled) {
+                        OutlinedButton(
+                            onClick = onOpenContribute,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("settings_contribute_button")
+                        ) {
+                            Icon(Icons.Rounded.VolunteerActivism, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(strings.contributeTitle)
                         }
                     }
                 }

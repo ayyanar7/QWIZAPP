@@ -109,8 +109,13 @@ fun StarredScreen(
                 itemsIndexed(resolvedList, key = { _, pair -> pair.first.questionId }) { idx, (rec, entity) ->
                     val display = buildDisplay(entity, rec.dbTier)
                     val key = "${entity.id}_${targetLanguage.code}"
+                    LaunchedEffect(entity.id, targetLanguage.code) {
+                        if (!entity.languageType.equals(targetLanguage.code, ignoreCase = true) && !display.isTranslated) {
+                            onTranslate(entity, false)
+                        }
+                    }
                     QuestionCard(
-                        indexLabel = "Saved #${idx + 1}",
+                        indexLabel = "${strings.savedPrefix} #${idx + 1}",
                         display = display,
                         selectedOption = null,
                         showAnswerReveal = true,
