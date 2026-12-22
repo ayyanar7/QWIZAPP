@@ -1,0 +1,131 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered user profile and preferences stored securely under their own UID",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner" },
+        "name": { "type": "string", "description": "Full name of the user" },
+        "dob": { "type": "string", "description": "Date of birth in YYYY-MM-DD format" },
+        "mobile": { "type": "string", "description": "User mobile number" },
+        "mobileHash": { "type": "string", "description": "SHA-256 hex digest of normalized mobile number" },
+        "email": { "type": "string", "description": "User email address" },
+        "mpinHash": { "type": "string", "description": "SHA-256 hex digest of the 4-digit MPIN" },
+        "preferredLanguage": { "type": "string", "enum": ["en", "ta", "hi"] },
+        "themeMode": { "type": "string", "enum": ["system", "light", "dark"] },
+        "audioEnabled": { "type": "boolean" },
+        "subscriptionTier": { "type": "string", "enum": ["free", "pro"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "userId",
+        "name",
+        "dob",
+        "mobile",
+        "mobileHash",
+        "email",
+        "mpinHash",
+        "preferredLanguage",
+        "themeMode",
+        "audioEnabled",
+        "subscriptionTier",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MobileHashIndex": {
+      "title": "MobileHashIndex",
+      "description": "Blind SHA-256 index enabling duplicate mobile checks without exposing PII",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "createdAt"]
+    },
+    "TestAttempt": {
+      "title": "TestAttempt",
+      "description": "Summary of a completed test series attempt",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "topicId": { "type": "string" },
+        "difficulty": { "type": "string", "enum": ["all", "easy", "moderate", "difficult"] },
+        "dbTier": { "type": "string", "enum": ["free", "pro"] },
+        "totalQuestions": { "type": "integer" },
+        "attemptedCount": { "type": "integer" },
+        "correctCount": { "type": "integer" },
+        "wrongCount": { "type": "integer" },
+        "markedCount": { "type": "integer" },
+        "durationSeconds": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "userId",
+        "title",
+        "topicId",
+        "difficulty",
+        "dbTier",
+        "totalQuestions",
+        "attemptedCount",
+        "correctCount",
+        "wrongCount",
+        "markedCount",
+        "durationSeconds",
+        "createdAt"
+      ]
+    },
+    "StudyRemark": {
+      "title": "StudyRemark",
+      "description": "Personal study remark or evaluation reflection authored by the user",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "note": { "type": "string" },
+        "topicId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "title", "note", "createdAt", "updatedAt"]
+    },
+    "StarredQuestion": {
+      "title": "StarredQuestion",
+      "description": "Bookmark reference for a starred question",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "questionId": { "type": "string" },
+        "dbTier": { "type": "string", "enum": ["free", "pro"] },
+        "topicId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "questionId", "dbTier", "topicId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user registration record, MPIN hash, subscription tier, and preferences"
+    },
+    "/mobileHashes/{mobileHash}": {
+      "schema": { "$ref": "#/entities/MobileHashIndex" },
+      "description": "PII-free SHA-256 mobile hash registry to prevent duplicate registrations"
+    },
+    "/users/{userId}/attempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/TestAttempt" },
+      "description": "User test series attempt summaries"
+    },
+    "/users/{userId}/remarks/{remarkId}": {
+      "schema": { "$ref": "#/entities/StudyRemark" },
+      "description": "User evaluation remarks and study notes"
+    },
+    "/users/{userId}/starred/{questionId}": {
+      "schema": { "$ref": "#/entities/StarredQuestion" },
+      "description": "User starred question bookmarks"
+    }
+  }
+}
