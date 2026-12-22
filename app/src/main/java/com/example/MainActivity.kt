@@ -61,6 +61,7 @@ import com.example.data.model.AppScreen
 import com.example.data.model.DifficultyLevel
 import com.example.data.model.MainTab
 import com.example.ui.AppViewModel
+import com.example.ui.components.swipeLeftToGoBack
 import com.example.ui.i18n.stringsForLanguage
 import com.example.ui.screens.ActiveTestScreen
 import com.example.ui.screens.ContributeScreen
@@ -424,7 +425,12 @@ private fun TestPulseAppRoot(vm: AppViewModel) {
                         }
 
                         Box(
-                            modifier = Modifier.weight(1f).fillMaxSize(),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxSize()
+                                .swipeLeftToGoBack(enabled = state.activeTab != MainTab.HOME) {
+                                    vm.selectTab(MainTab.HOME)
+                                },
                             contentAlignment = Alignment.TopCenter
                         ) {
                             Box(modifier = Modifier.widthIn(max = 840.dp).fillMaxSize()) {
@@ -495,6 +501,8 @@ private fun TestPulseAppRoot(vm: AppViewModel) {
 
                                     MainTab.PRACTICE -> PracticeScreen(
                                         isPro = isPro,
+                                        proEnabled = state.proEnabled,
+                                        hasPaidPro = state.hasPaidPro,
                                         subjects = state.subjects,
                                         topics = state.topics,
                                         questions = state.activeQuestions,
@@ -503,6 +511,7 @@ private fun TestPulseAppRoot(vm: AppViewModel) {
                                         selectedDifficulty = state.selectedPracticeDifficulty,
                                         revealedIds = state.practiceRevealedIds,
                                         selectedOptions = state.practiceSelectedOptions,
+                                        markedIds = state.practiceMarkedIds,
                                         starredIds = starredIds,
                                         speakingId = speakingId,
                                         translatingIds = state.translatingIds,
@@ -516,6 +525,8 @@ private fun TestPulseAppRoot(vm: AppViewModel) {
                                         onSelectTopic = vm::selectPracticeTopic,
                                         onSelectDifficulty = vm::selectPracticeDifficulty,
                                         onSelectOption = vm::selectPracticeOption,
+                                        onClearAnswer = vm::clearPracticeAnswer,
+                                        onToggleMark = vm::togglePracticeMark,
                                         onToggleStar = vm::toggleStar,
                                         onReadAloud = vm::toggleReadAloud,
                                         onTranslate = { entity, force ->

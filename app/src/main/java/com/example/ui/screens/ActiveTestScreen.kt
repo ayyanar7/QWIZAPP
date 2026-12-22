@@ -62,8 +62,11 @@ import com.example.data.local.QuestionEntity
 import com.example.data.model.AppLanguage
 import com.example.data.model.QuestionDisplay
 import com.example.ui.ActiveTestState
+import com.example.ui.components.DashboardQuestionItem
 import com.example.ui.components.LanguagePillBar
 import com.example.ui.components.QuestionCard
+import com.example.ui.components.QuestionStatusDashboard
+import com.example.ui.components.swipeLeftToGoBack
 import com.example.ui.i18n.AppStrings
 import com.example.ui.theme.AmberAccent
 import com.example.ui.theme.CrimsonError
@@ -96,8 +99,21 @@ fun ActiveTestScreen(
 ) {
     var showSubmitDialog by remember { mutableStateOf(false) }
     var showExitDialog by remember { mutableStateOf(false) }
+    var showInlineDashboard by remember { mutableStateOf(true) }
 
     BackHandler { showExitDialog = true }
+
+    val dashboardItems = remember(testState.questions, testState.progress) {
+        testState.questions.mapIndexed { idx, q ->
+            val p = testState.progress[q.id]
+            DashboardQuestionItem(
+                index = idx,
+                number = idx + 1,
+                isAttempted = p?.selectedOption != null,
+                isMarked = p?.isMarkedForReview == true
+            )
+        }
+    }
 
     val progressEntry = testState.progress[currentEntity.id]
     val selectedOption = progressEntry?.selectedOption
@@ -215,6 +231,7 @@ fun ActiveTestScreen(
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
             .navigationBarsPadding()
+            .swipeLeftToGoBack { showExitDialog = true }
     ) {
         // Test Top Bar
         Row(
@@ -346,6 +363,19 @@ fun ActiveTestScreen(
                     ) { Text(strings.clearLabel) }
                 }
             }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Collapsible inline question dashboard with Attempted / Not Attempted / Marked indicators
+            QuestionStatusDashboard(
+                items = dashboardItems,
+                currentIndex = testState.currentIndex,
+                isExpanded = showInlineDashboard,
+                strings = strings,
+                onToggleExpanded = { showInlineDashboard = !showInlineDashboard },
+                onSelectQuestion = onNavigateQuestion,
+                tagPrefix = "test_dashboard_q"
+            )
         }
 
         // Bottom Navigation Bar for test

@@ -58,6 +58,7 @@ import com.example.ui.components.QuestionCard
 import com.example.ui.components.QuestionNumberJumpGrid
 import com.example.ui.components.QuestionReviewStatus
 import com.example.ui.components.StrengthWeaknessSummaryCard
+import com.example.ui.components.swipeLeftToGoBack
 import com.example.ui.i18n.AppStrings
 import com.example.ui.theme.AmberAccent
 import com.example.ui.theme.CrimsonError
@@ -192,6 +193,7 @@ fun TestResultScreen(
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
             .navigationBarsPadding()
+            .swipeLeftToGoBack { onDone() }
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),

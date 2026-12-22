@@ -97,6 +97,7 @@ data class AppUiState(
     val selectedPracticeDifficulty: DifficultyLevel = DifficultyLevel.ALL,
     val practiceRevealedIds: Set<String> = emptySet(),
     val practiceSelectedOptions: Map<String, String> = emptyMap(),
+    val practiceMarkedIds: Set<String> = emptySet(),
     val activeTest: ActiveTestState? = null,
     val lastResult: LastTestResult? = null,
     val translations: Map<String, TranslatedContent> = emptyMap(),
@@ -1013,6 +1014,26 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 it.practiceRevealedIds + questionId
             }
             it.copy(practiceRevealedIds = next)
+        }
+    }
+
+    fun togglePracticeMark(questionId: String) {
+        _uiState.update {
+            val next = if (questionId in it.practiceMarkedIds) {
+                it.practiceMarkedIds - questionId
+            } else {
+                it.practiceMarkedIds + questionId
+            }
+            it.copy(practiceMarkedIds = next)
+        }
+    }
+
+    fun clearPracticeAnswer(questionId: String) {
+        _uiState.update {
+            it.copy(
+                practiceSelectedOptions = it.practiceSelectedOptions - questionId,
+                practiceRevealedIds = it.practiceRevealedIds - questionId
+            )
         }
     }
 

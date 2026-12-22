@@ -197,7 +197,9 @@ data class AppStrings(
     val yourContributionsTitle: String,
     val noContributionsYet: String,
     val contributionSavedMsg: String,
-    val freeDbOnlyNote: String
+    val freeDbOnlyNote: String,
+    val showDashboard: String,
+    val hideDashboard: String
 )
 
 fun stringsForLanguage(code: String): AppStrings = when (code) {
@@ -396,7 +398,9 @@ fun stringsForLanguage(code: String): AppStrings = when (code) {
         yourContributionsTitle = "உங்கள் பங்களிப்புகள்",
         noContributionsYet = "இன்னும் பங்களிப்புகள் எதுவும் இல்லை.",
         contributionSavedMsg = "உங்கள் பங்களிப்புக்கு நன்றி! Firebase மற்றும் உள்ளூர் DB-யில் சேமிக்கப்பட்டது.",
-        freeDbOnlyNote = "இலவச கேள்வித் தொகுப்பு செயலில் உள்ளது"
+        freeDbOnlyNote = "இலவச கேள்வித் தொகுப்பு செயலில் உள்ளது",
+        showDashboard = "பட்டியலைக் காட்டு",
+        hideDashboard = "பட்டியலை மறை"
     )
     "hi" -> AppStrings(
         appName = "TestPulse",
@@ -593,7 +597,9 @@ fun stringsForLanguage(code: String): AppStrings = when (code) {
         yourContributionsTitle = "आपके योगदान",
         noContributionsYet = "अभी तक कोई योगदान नहीं है।",
         contributionSavedMsg = "आपके योगदान के लिए धन्यवाद! Firebase और लोकल DB में सहेजा गया।",
-        freeDbOnlyNote = "फ़्री प्रश्न डेटाबेस सक्रिय है"
+        freeDbOnlyNote = "फ़्री प्रश्न डेटाबेस सक्रिय है",
+        showDashboard = "डैशबोर्ड दिखाएँ",
+        hideDashboard = "डैशबोर्ड छिपाएँ"
     )
     else -> AppStrings(
         appName = "TestPulse",
@@ -790,6 +796,8 @@ fun stringsForLanguage(code: String): AppStrings = when (code) {
         yourContributionsTitle = "Your Contributions",
         noContributionsYet = "No contributions submitted yet.",
         contributionSavedMsg = "Thank you for contributing! Saved to Firebase & local DB.",
-        freeDbOnlyNote = "Free Question Bank active"
+        freeDbOnlyNote = "Free Question Bank active",
+        showDashboard = "Show",
+        hideDashboard = "Hide"
     )
 }

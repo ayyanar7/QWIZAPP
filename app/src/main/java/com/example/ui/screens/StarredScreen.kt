@@ -38,6 +38,7 @@ import com.example.data.local.StarredQuestionEntity
 import com.example.data.model.AppLanguage
 import com.example.data.model.QuestionDisplay
 import com.example.ui.components.QuestionCard
+import com.example.ui.components.swipeLeftToGoBack
 import com.example.ui.i18n.AppStrings
 
 @Composable
@@ -71,6 +72,7 @@ fun StarredScreen(
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
             .navigationBarsPadding()
+            .swipeLeftToGoBack { onBack() }
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),

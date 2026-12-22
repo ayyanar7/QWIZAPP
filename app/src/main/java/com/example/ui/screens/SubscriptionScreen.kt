@@ -64,6 +64,7 @@ import com.example.R
 import com.example.data.local.DeviceIdHelper
 import com.example.data.local.PaymentEntity
 import com.example.data.model.AccessStatus
+import com.example.ui.components.swipeLeftToGoBack
 import com.example.ui.i18n.AppStrings
 import com.example.ui.theme.AmberAccent
 import com.example.ui.theme.EmeraldSuccess
@@ -165,6 +166,7 @@ fun SubscriptionScreen(
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
             .navigationBarsPadding()
+            .swipeLeftToGoBack { onBack() }
     ) {
         Row(
             modifier = Modifier

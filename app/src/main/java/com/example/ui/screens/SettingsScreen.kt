@@ -56,6 +56,7 @@ import com.example.data.local.UserPrefsSnapshot
 import com.example.data.model.AppLanguage
 import com.example.data.model.SubjectSummary
 import com.example.data.model.ThemeMode
+import com.example.ui.components.swipeLeftToGoBack
 import com.example.ui.i18n.AppStrings
 import com.example.ui.theme.CrimsonError
 
@@ -96,6 +97,7 @@ fun SettingsScreen(
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
             .navigationBarsPadding()
+            .swipeLeftToGoBack { onBack() }
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),

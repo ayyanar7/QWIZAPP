@@ -56,6 +56,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.local.ContributionEntity
+import com.example.ui.components.swipeLeftToGoBack
 import com.example.ui.i18n.AppStrings
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.SapphireSecondary
@@ -127,6 +128,7 @@ fun ContributeScreen(
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
             .navigationBarsPadding()
+            .swipeLeftToGoBack { onBack() }
     ) {
         Row(
             modifier = Modifier
