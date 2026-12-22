@@ -47,7 +47,16 @@
         "proEnabled": { "type": "boolean", "description": "Set false to hide Pro UI and payment options app-wide" },
         "defaultTrialDays": { "type": "integer", "description": "Default full-access trial days for new users/devices" },
         "contributeEnabled": { "type": "boolean", "description": "Whether the Contribute section is visible" },
-        "upiId": { "type": "string", "description": "Optional support UPI handle for demo checkout" }
+        "upiId": { "type": "string", "description": "Optional support UPI handle for demo checkout" },
+        "showNewsTicker": { "type": "boolean", "description": "Set true to show scrolling news ticker on Home screen" },
+        "newsTitle": { "type": "string", "description": "Optional custom label for the scrolling news ticker" },
+        "newsItems": { "type": "array", "items": { "type": "string" }, "description": "List of scrolling news/announcement messages" },
+        "customSectionEnabled": { "type": "boolean", "description": "Set true to show customizable future-use section on Home screen" },
+        "customSectionBadge": { "type": "string", "description": "Optional badge label for the custom section" },
+        "customSectionTitle": { "type": "string", "description": "Heading text for the customizable front-screen section" },
+        "customSectionBody": { "type": "string", "description": "Body description for the customizable front-screen section" },
+        "customSectionCtaLabel": { "type": "string", "description": "Optional button label inside the custom section" },
+        "customSectionUrl": { "type": "string", "description": "Optional https:// URL launched by the custom section button" }
       }
     },
     "DeviceTrial": {

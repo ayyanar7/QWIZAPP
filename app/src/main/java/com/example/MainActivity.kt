@@ -96,6 +96,7 @@ class MainActivity : ComponentActivity() {
 
             TestPulseTheme(
                 themeMode = prefs.themeMode,
+                colorTheme = prefs.colorTheme,
                 languageCode = prefs.languageCode,
                 fontScale = prefs.fontScale
             ) {
@@ -346,6 +347,7 @@ private fun TestPulseAppRoot(vm: AppViewModel) {
                 strings = strings,
                 onSetLanguage = vm::setLanguage,
                 onSetTheme = vm::setThemeMode,
+                onSetColorTheme = vm::setColorTheme,
                 onSetSubject = vm::setSelectedSubject,
                 onSetAudioEnabled = vm::setAudioEnabled,
                 onSetSpeechRate = vm::setSpeechRate,
@@ -446,6 +448,15 @@ private fun TestPulseAppRoot(vm: AppViewModel) {
                                         hasPaidPro = state.hasPaidPro,
                                         proEnabled = state.proEnabled,
                                         contributeEnabled = state.contributeEnabled,
+                                        showNewsTicker = state.showNewsTicker,
+                                        newsTitle = state.newsTitle,
+                                        newsItems = state.newsItems,
+                                        customSectionEnabled = state.customSectionEnabled,
+                                        customSectionBadge = state.customSectionBadge,
+                                        customSectionTitle = state.customSectionTitle,
+                                        customSectionBody = state.customSectionBody,
+                                        customSectionCtaLabel = state.customSectionCtaLabel,
+                                        customSectionUrl = state.customSectionUrl,
                                         accessStatus = state.accessStatus,
                                         trialDaysRemaining = state.trialDaysRemaining,
                                         selectedLanguage = selectedLanguage,

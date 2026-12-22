@@ -36,7 +36,16 @@ data class FirestoreAppConfig(
     val proEnabled: Boolean = true,
     val defaultTrialDays: Long = 7L,
     val contributeEnabled: Boolean = true,
-    val upiId: String = "testpulse@upi"
+    val upiId: String = "testpulse@upi",
+    val showNewsTicker: Boolean = true,
+    val newsTitle: String = "",
+    val newsItems: List<String> = emptyList(),
+    val customSectionEnabled: Boolean = true,
+    val customSectionBadge: String = "",
+    val customSectionTitle: String = "",
+    val customSectionBody: String = "",
+    val customSectionCtaLabel: String = "",
+    val customSectionUrl: String = ""
 )
 
 @Keep

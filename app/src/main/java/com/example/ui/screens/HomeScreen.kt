@@ -1,12 +1,10 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -37,7 +35,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,23 +44,26 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.R
 import com.example.data.model.AccessStatus
 import com.example.data.model.AppLanguage
 import com.example.data.model.SubjectSummary
+import com.example.ui.components.CustomizableHomeSectionCard
 import com.example.ui.components.DbTierBadge
 import com.example.ui.components.LanguagePillBar
+import com.example.ui.components.ScrollingNewsTickerCard
+import com.example.ui.components.SubjectSelectorPanel
 import com.example.ui.i18n.AppStrings
 import com.example.ui.theme.AmberAccent
 import com.example.ui.theme.EmeraldSuccess
+import com.example.ui.theme.LocalHeroGradient
 import com.example.ui.theme.SapphireSecondary
 import com.example.ui.theme.VioletMarked
 
@@ -74,6 +74,15 @@ fun HomeScreen(
     hasPaidPro: Boolean,
     proEnabled: Boolean,
     contributeEnabled: Boolean,
+    showNewsTicker: Boolean,
+    newsTitle: String,
+    newsItems: List<String>,
+    customSectionEnabled: Boolean,
+    customSectionBadge: String,
+    customSectionTitle: String,
+    customSectionBody: String,
+    customSectionCtaLabel: String,
+    customSectionUrl: String,
     accessStatus: AccessStatus,
     trialDaysRemaining: Int,
     selectedLanguage: AppLanguage,
@@ -146,32 +155,58 @@ fun HomeScreen(
             }
         }
 
-        // Hero Banner Card with generated artwork
-        item {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp))
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.img_home_banner),
-                    contentDescription = null,
-                    modifier = Modifier.matchParentSize(),
-                    contentScale = ContentScale.Crop
+        // Scrolling News Ticker (controlled by Firebase appConfig/settings.showNewsTicker)
+        if (showNewsTicker) {
+            item {
+                ScrollingNewsTickerCard(
+                    badgeLabel = newsTitle,
+                    items = newsItems,
+                    strings = strings
                 )
+            }
+        }
+
+        // Hero Banner Card with refreshed botanical emerald-teal gradient & geometric accents
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.28f)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+            ) {
+                val heroGradientColors = LocalHeroGradient.current
                 Box(
                     modifier = Modifier
-                        .matchParentSize()
+                        .fillMaxWidth()
                         .background(
-                            Brush.horizontalGradient(
-                                listOf(
-                                    Color(0xD90F172A),
-                                    Color(0x881E3A8A)
-                                )
-                            )
+                            Brush.linearGradient(colors = heroGradientColors)
                         )
-                )
-                Column(modifier = Modifier.padding(20.dp)) {
+                ) {
+                    Canvas(modifier = Modifier.matchParentSize()) {
+                        drawCircle(
+                            color = Color.White.copy(alpha = 0.08f),
+                            radius = size.height * 0.85f,
+                            center = Offset(size.width * 0.92f, size.height * 0.12f)
+                        )
+                        drawCircle(
+                            color = Color(0xFF5EEAD4).copy(alpha = 0.12f),
+                            radius = size.height * 0.55f,
+                            center = Offset(size.width * 0.85f, size.height * 0.88f)
+                        )
+                        drawCircle(
+                            color = Color.White.copy(alpha = 0.1f),
+                            radius = size.height * 0.65f,
+                            center = Offset(size.width * 0.92f, size.height * 0.12f),
+                            style = Stroke(width = 2.dp.toPx())
+                        )
+                        drawCircle(
+                            color = Color(0xFFFBBF24).copy(alpha = 0.18f),
+                            radius = 22.dp.toPx(),
+                            center = Offset(size.width * 0.14f, size.height * 0.92f)
+                        )
+                    }
+                    Column(modifier = Modifier.padding(20.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -238,40 +273,20 @@ fun HomeScreen(
                         )
                     }
                 }
+                }
             }
         }
 
-        // Choose Subject Selector Strip
+        // Refined Subject Selector Card
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = strings.chooseSubject,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FilterChip(
-                        selected = selectedSubjectId == "ALL",
-                        onClick = { onSelectSubject("ALL") },
-                        label = { Text("${strings.allSubjects} ($questionCount)") },
-                        modifier = Modifier.testTag("home_subject_ALL")
-                    )
-                    subjects.forEach { subject ->
-                        FilterChip(
-                            selected = selectedSubjectId == subject.subjectId,
-                            onClick = { onSelectSubject(subject.subjectId) },
-                            label = { Text("${subject.name} (${subject.totalCount})") },
-                            modifier = Modifier.testTag("home_subject_${subject.subjectId}")
-                        )
-                    }
-                }
-            }
+            SubjectSelectorPanel(
+                subjects = subjects,
+                selectedSubjectId = selectedSubjectId,
+                totalQuestionCount = questionCount,
+                strings = strings,
+                onSelectSubject = onSelectSubject,
+                tagPrefix = "home_subject"
+            )
         }
 
         // Quick Metrics Row
@@ -357,6 +372,20 @@ fun HomeScreen(
                         modifier = Modifier.weight(1f)
                     )
                 }
+            }
+        }
+
+        // Customizable front-screen section for future use (controlled by Firebase appConfig/settings.customSectionEnabled)
+        if (customSectionEnabled) {
+            item {
+                CustomizableHomeSectionCard(
+                    badge = customSectionBadge,
+                    title = customSectionTitle,
+                    body = customSectionBody,
+                    ctaLabel = customSectionCtaLabel,
+                    url = customSectionUrl,
+                    strings = strings
+                )
             }
         }
 

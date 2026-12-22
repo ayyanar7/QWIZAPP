@@ -122,7 +122,17 @@ data class AppUiState(
     val accessStatus: AccessStatus = AccessStatus.TRIAL_FULL_ACCESS,
     val effectiveDbTier: String = SubscriptionTier.FREE.value,
     val paymentBusy: Boolean = false,
-    val contributionBusy: Boolean = false
+    val contributionBusy: Boolean = false,
+    // News Ticker & Customizable Front-Screen Section (Firebase appConfig/settings)
+    val showNewsTicker: Boolean = true,
+    val newsTitle: String = "",
+    val newsItems: List<String> = emptyList(),
+    val customSectionEnabled: Boolean = true,
+    val customSectionBadge: String = "",
+    val customSectionTitle: String = "",
+    val customSectionBody: String = "",
+    val customSectionCtaLabel: String = "",
+    val customSectionUrl: String = ""
 )
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
@@ -250,6 +260,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         var contributeEnabled = cachedPrefs.contributeEnabled
         var defaultTrialDays = cachedPrefs.defaultTrialDays
         var supportUpiId = cachedPrefs.supportUpiId
+        var showNewsTicker = cachedPrefs.showNewsTicker
+        var newsTitle = cachedPrefs.newsTitle
+        var newsItems = cachedPrefs.newsItems
+        var customSectionEnabled = cachedPrefs.customSectionEnabled
+        var customSectionBadge = cachedPrefs.customSectionBadge
+        var customSectionTitle = cachedPrefs.customSectionTitle
+        var customSectionBody = cachedPrefs.customSectionBody
+        var customSectionCtaLabel = cachedPrefs.customSectionCtaLabel
+        var customSectionUrl = cachedPrefs.customSectionUrl
         var resolvedTrialStart = listOfNotNull(
             cachedPrefs.trialStartMillis.takeIf { it > 0L },
             localUserInput?.trialStartMillis?.takeIf { it > 0L }
@@ -267,11 +286,29 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 contributeEnabled = cfg.contributeEnabled
                 defaultTrialDays = cfg.defaultTrialDays.toInt().coerceIn(0, 365)
                 supportUpiId = cfg.upiId.ifBlank { supportUpiId }
+                showNewsTicker = cfg.showNewsTicker
+                newsTitle = cfg.newsTitle.trim()
+                newsItems = cfg.newsItems.map { it.trim() }.filter { it.isNotEmpty() }
+                customSectionEnabled = cfg.customSectionEnabled
+                customSectionBadge = cfg.customSectionBadge.trim()
+                customSectionTitle = cfg.customSectionTitle.trim()
+                customSectionBody = cfg.customSectionBody.trim()
+                customSectionCtaLabel = cfg.customSectionCtaLabel.trim()
+                customSectionUrl = cfg.customSectionUrl.trim()
                 prefs.updateRemoteConfig(
                     proEnabled = proEnabled,
                     contributeEnabled = contributeEnabled,
                     defaultTrialDays = defaultTrialDays,
-                    supportUpiId = supportUpiId
+                    supportUpiId = supportUpiId,
+                    showNewsTicker = showNewsTicker,
+                    newsTitle = newsTitle,
+                    newsItems = newsItems,
+                    customSectionEnabled = customSectionEnabled,
+                    customSectionBadge = customSectionBadge,
+                    customSectionTitle = customSectionTitle,
+                    customSectionBody = customSectionBody,
+                    customSectionCtaLabel = customSectionCtaLabel,
+                    customSectionUrl = customSectionUrl
                 )
             }
 
@@ -383,7 +420,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 trialDaysRemaining = remainingDays,
                 hasPaidPro = hasPaidPro,
                 accessStatus = accessStatus,
-                effectiveDbTier = effectiveTier
+                effectiveDbTier = effectiveTier,
+                showNewsTicker = showNewsTicker,
+                newsTitle = newsTitle,
+                newsItems = newsItems,
+                customSectionEnabled = customSectionEnabled,
+                customSectionBadge = customSectionBadge,
+                customSectionTitle = customSectionTitle,
+                customSectionBody = customSectionBody,
+                customSectionCtaLabel = customSectionCtaLabel,
+                customSectionUrl = customSectionUrl
             )
         }
         loadQuestionBank(effectiveTier)
@@ -852,6 +898,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 firestoreRepo.updatePreferences(themeMode = mode)
             }
         }
+    }
+
+    fun setColorTheme(code: String) {
+        viewModelScope.launch { prefs.setColorTheme(code) }
     }
 
     fun setAudioEnabled(enabled: Boolean) {

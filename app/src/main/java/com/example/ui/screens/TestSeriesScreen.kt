@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Lock
@@ -27,7 +25,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -47,6 +44,7 @@ import com.example.data.model.DifficultyLevel
 import com.example.data.model.SubjectSummary
 import com.example.data.model.TopicSummary
 import com.example.ui.components.DbTierBadge
+import com.example.ui.components.StudyScopeSelectorCard
 import com.example.ui.i18n.AppStrings
 import com.example.ui.theme.AmberAccent
 import com.example.ui.theme.EmeraldSuccess
@@ -70,6 +68,7 @@ fun TestSeriesScreen(
 ) {
     var selectedTopicId by remember(selectedSubjectId) { mutableStateOf("ALL") }
     var selectedDiff by remember { mutableStateOf(DifficultyLevel.ALL) }
+    var showScopePanel by remember { mutableStateOf(true) }
 
     val selectedSubject = subjects.firstOrNull { it.subjectId == selectedSubjectId }
     val topicsForSubject = remember(selectedSubjectId, topics) {
@@ -130,100 +129,27 @@ fun TestSeriesScreen(
             )
         }
 
-        // Choose Subject Selector Bar
+        // Unified Subject, Topic & Difficulty Scope Studio Card
         item {
-            Text(
-                text = strings.chooseSubject,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onBackground
+            StudyScopeSelectorCard(
+                subjects = subjects,
+                topicsForSubject = topicsForSubject,
+                selectedSubjectId = selectedSubjectId,
+                selectedTopicId = selectedTopicId,
+                selectedDifficulty = selectedDiff,
+                totalQuestions = totalQuestions,
+                matchingCount = activeScopeCount,
+                strings = strings,
+                isExpanded = showScopePanel,
+                onToggleExpanded = { showScopePanel = !showScopePanel },
+                onSelectSubject = { subId ->
+                    onSelectSubject(subId)
+                    selectedTopicId = "ALL"
+                },
+                onSelectTopic = { tid -> selectedTopicId = tid },
+                onSelectDifficulty = { level -> selectedDiff = level },
+                tagPrefix = "test"
             )
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                FilterChip(
-                    selected = selectedSubjectId == "ALL",
-                    onClick = {
-                        onSelectSubject("ALL")
-                        selectedTopicId = "ALL"
-                    },
-                    label = { Text("${strings.allSubjects} ($totalQuestions)") },
-                    modifier = Modifier.testTag("test_subject_ALL")
-                )
-                subjects.forEach { subject ->
-                    FilterChip(
-                        selected = selectedSubjectId == subject.subjectId,
-                        onClick = {
-                            onSelectSubject(subject.subjectId)
-                            selectedTopicId = "ALL"
-                        },
-                        label = { Text("${subject.name} (${subject.totalCount})") },
-                        modifier = Modifier.testTag("test_subject_${subject.subjectId}")
-                    )
-                }
-            }
-        }
-
-        // Choose Topic Selector Bar (filtered to selected subject)
-        item {
-            Text(
-                text = strings.chooseTopic,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                val subjectTotal = selectedSubject?.totalCount ?: totalQuestions
-                FilterChip(
-                    selected = selectedTopic == null,
-                    onClick = { selectedTopicId = "ALL" },
-                    label = { Text("${strings.allTopics} ($subjectTotal)") },
-                    modifier = Modifier.testTag("test_topic_ALL")
-                )
-                topicsForSubject.forEach { topic ->
-                    FilterChip(
-                        selected = selectedTopicId == topic.topicId,
-                        onClick = { selectedTopicId = topic.topicId },
-                        label = { Text("${topic.name} (${topic.totalCount})") },
-                        modifier = Modifier.testTag("test_topic_${topic.topicId}")
-                    )
-                }
-            }
-        }
-
-        // Difficulty Filter Bar
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                DifficultyLevel.entries.forEach { level ->
-                    val label = when (level) {
-                        DifficultyLevel.ALL -> strings.allLevels
-                        DifficultyLevel.EASY -> strings.easy
-                        DifficultyLevel.MODERATE -> strings.moderate
-                        DifficultyLevel.DIFFICULT -> strings.difficult
-                    }
-                    FilterChip(
-                        selected = selectedDiff == level,
-                        onClick = { selectedDiff = level },
-                        label = { Text(label) },
-                        modifier = Modifier.testTag("test_diff_${level.value}")
-                    )
-                }
-            }
         }
 
         // Full Mock / Selected Scope Hero Card
