@@ -264,6 +264,17 @@ fun PracticeScreen(
                         .clip(RoundedCornerShape(4.dp))
                 )
 
+                // Collapsible question palette dashboard at the top
+                QuestionStatusDashboard(
+                    items = dashboardItems,
+                    currentIndex = safeIndex,
+                    isExpanded = showDashboard,
+                    strings = strings,
+                    onToggleExpanded = { showDashboard = !showDashboard },
+                    onSelectQuestion = { idx -> currentIndex = idx },
+                    tagPrefix = "practice_dashboard_q"
+                )
+
                 val display = buildDisplay(currentEntity)
                 val cacheKey = "${currentEntity.id}_${targetLanguage.code}"
                 val isTranslating = translatingIds.contains(cacheKey)
@@ -335,17 +346,6 @@ fun PracticeScreen(
                         }
                     }
                 }
-
-                // Collapsible Dashboard with all question numbers + Attempted / Not Attempted / Marked
-                QuestionStatusDashboard(
-                    items = dashboardItems,
-                    currentIndex = safeIndex,
-                    isExpanded = showDashboard,
-                    strings = strings,
-                    onToggleExpanded = { showDashboard = !showDashboard },
-                    onSelectQuestion = { idx -> currentIndex = idx },
-                    tagPrefix = "practice_dashboard_q"
-                )
             }
         }
 

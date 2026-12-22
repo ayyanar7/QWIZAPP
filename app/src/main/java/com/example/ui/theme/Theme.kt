@@ -10,10 +10,13 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 
@@ -89,6 +92,7 @@ private tailrec fun Context?.findActivity(): Activity? = when (this) {
 fun TestPulseTheme(
     themeMode: String = "system",
     languageCode: String = "en",
+    fontScale: Float = 1.0f,
     content: @Composable () -> Unit
 ) {
     val useDark = when (themeMode) {
@@ -107,10 +111,19 @@ fun TestPulseTheme(
             insetsController.isAppearanceLightNavigationBars = !useDark
         }
     }
-    MaterialTheme(
-        colorScheme = colors,
-        typography = buildAppTypography(languageCode),
-        shapes = AppShapes,
-        content = content
-    )
+    val baseDensity = LocalDensity.current
+    val clampedScale = fontScale.coerceIn(0.85f, 1.45f)
+    CompositionLocalProvider(
+        LocalDensity provides Density(
+            density = baseDensity.density,
+            fontScale = baseDensity.fontScale * clampedScale
+        )
+    ) {
+        MaterialTheme(
+            colorScheme = colors,
+            typography = buildAppTypography(languageCode),
+            shapes = AppShapes,
+            content = content
+        )
+    }
 }

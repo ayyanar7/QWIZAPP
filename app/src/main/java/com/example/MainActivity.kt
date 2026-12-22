@@ -94,7 +94,11 @@ class MainActivity : ComponentActivity() {
             val vm: AppViewModel = viewModel()
             val prefs by vm.userPrefs.collectAsStateWithLifecycle()
 
-            TestPulseTheme(themeMode = prefs.themeMode, languageCode = prefs.languageCode) {
+            TestPulseTheme(
+                themeMode = prefs.themeMode,
+                languageCode = prefs.languageCode,
+                fontScale = prefs.fontScale
+            ) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     TestPulseAppRoot(vm = vm)
                 }
@@ -345,6 +349,7 @@ private fun TestPulseAppRoot(vm: AppViewModel) {
                 onSetSubject = vm::setSelectedSubject,
                 onSetAudioEnabled = vm::setAudioEnabled,
                 onSetSpeechRate = vm::setSpeechRate,
+                onSetFontScale = vm::setFontScale,
                 onOpenSubscription = { vm.navigateTo(AppScreen.SUBSCRIPTION) },
                 onOpenContribute = { vm.navigateTo(AppScreen.CONTRIBUTE) },
                 onReseedDatabases = { vm.retryAssetSeed(force = true) },

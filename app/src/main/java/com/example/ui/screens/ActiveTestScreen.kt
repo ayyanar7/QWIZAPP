@@ -307,6 +307,19 @@ fun ActiveTestScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp)
         ) {
+            // Collapsible question palette dashboard at the top
+            QuestionStatusDashboard(
+                items = dashboardItems,
+                currentIndex = testState.currentIndex,
+                isExpanded = showInlineDashboard,
+                strings = strings,
+                onToggleExpanded = { showInlineDashboard = !showInlineDashboard },
+                onSelectQuestion = onNavigateQuestion,
+                tagPrefix = "test_dashboard_q"
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
             QuestionCard(
                 indexLabel = "Q${testState.currentIndex + 1} / ${testState.questions.size}",
                 display = currentDisplay,
@@ -363,19 +376,6 @@ fun ActiveTestScreen(
                     ) { Text(strings.clearLabel) }
                 }
             }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // Collapsible inline question dashboard with Attempted / Not Attempted / Marked indicators
-            QuestionStatusDashboard(
-                items = dashboardItems,
-                currentIndex = testState.currentIndex,
-                isExpanded = showInlineDashboard,
-                strings = strings,
-                onToggleExpanded = { showInlineDashboard = !showInlineDashboard },
-                onSelectQuestion = onNavigateQuestion,
-                tagPrefix = "test_dashboard_q"
-            )
         }
 
         // Bottom Navigation Bar for test

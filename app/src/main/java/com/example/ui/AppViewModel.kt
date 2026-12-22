@@ -432,10 +432,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     try {
                         val clean = b64.substringAfter("base64,", b64)
                         val bytes = Base64.decode(clean, Base64.DEFAULT)
-                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let { bmp ->
+                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                        var sampleSize = 1
+                        val maxDim = 512
+                        while (bounds.outWidth / sampleSize > maxDim || bounds.outHeight / sampleSize > maxDim) {
+                            sampleSize *= 2
+                        }
+                        val opts = BitmapFactory.Options().apply {
+                            inSampleSize = sampleSize
+                            inPreferredConfig = Bitmap.Config.RGB_565
+                        }
+                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)?.let { bmp ->
                             bitmaps[imgId] = bmp
                         }
                     } catch (_: Exception) {
+                    } catch (_: OutOfMemoryError) {
                     }
                 }
             }
@@ -854,6 +866,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setSpeechRate(rate: Float) {
         viewModelScope.launch { prefs.setSpeechRate(rate) }
+    }
+
+    fun setFontScale(scale: Float) {
+        viewModelScope.launch { prefs.setFontScale(scale.coerceIn(0.85f, 1.45f)) }
     }
 
     fun setSelectedSubject(subjectId: String) {

@@ -21,6 +21,7 @@ data class UserPrefsSnapshot(
     val themeMode: String = "system",
     val audioEnabled: Boolean = true,
     val speechRate: Float = 0.95f,
+    val fontScale: Float = 1.0f,
     val selectedSubjectId: String = "ALL",
     val freeSeedDone: Boolean = false,
     val proSeedDone: Boolean = false,
@@ -39,6 +40,7 @@ class AppPreferences(private val context: Context) {
         val THEME = stringPreferencesKey("theme_mode")
         val AUDIO_ENABLED = booleanPreferencesKey("audio_enabled")
         val SPEECH_RATE = floatPreferencesKey("speech_rate")
+        val FONT_SCALE = floatPreferencesKey("font_scale")
         val SELECTED_SUBJECT = stringPreferencesKey("selected_subject_id")
         val FREE_SEED_DONE = booleanPreferencesKey("free_seed_completed_v2")
         val PRO_SEED_DONE = booleanPreferencesKey("pro_seed_completed_v2")
@@ -56,6 +58,7 @@ class AppPreferences(private val context: Context) {
             themeMode = prefs[Keys.THEME] ?: "system",
             audioEnabled = prefs[Keys.AUDIO_ENABLED] ?: true,
             speechRate = prefs[Keys.SPEECH_RATE] ?: 0.95f,
+            fontScale = prefs[Keys.FONT_SCALE] ?: 1.0f,
             selectedSubjectId = prefs[Keys.SELECTED_SUBJECT] ?: "ALL",
             freeSeedDone = prefs[Keys.FREE_SEED_DONE] ?: false,
             proSeedDone = prefs[Keys.PRO_SEED_DONE] ?: false,
@@ -82,6 +85,10 @@ class AppPreferences(private val context: Context) {
 
     suspend fun setSpeechRate(rate: Float) {
         context.dataStore.edit { it[Keys.SPEECH_RATE] = rate.coerceIn(0.6f, 1.5f) }
+    }
+
+    suspend fun setFontScale(scale: Float) {
+        context.dataStore.edit { it[Keys.FONT_SCALE] = scale.coerceIn(0.85f, 1.45f) }
     }
 
     suspend fun setSelectedSubject(topicId: String) {

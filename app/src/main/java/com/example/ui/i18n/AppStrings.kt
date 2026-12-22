@@ -199,7 +199,13 @@ data class AppStrings(
     val contributionSavedMsg: String,
     val freeDbOnlyNote: String,
     val showDashboard: String,
-    val hideDashboard: String
+    val hideDashboard: String,
+    val fontSizeTitle: String,
+    val fontSizePreview: String,
+    val fontSmall: String,
+    val fontNormal: String,
+    val fontLarge: String,
+    val fontExtraLarge: String
 )
 
 fun stringsForLanguage(code: String): AppStrings = when (code) {
@@ -400,7 +406,13 @@ fun stringsForLanguage(code: String): AppStrings = when (code) {
         contributionSavedMsg = "உங்கள் பங்களிப்புக்கு நன்றி! Firebase மற்றும் உள்ளூர் DB-யில் சேமிக்கப்பட்டது.",
         freeDbOnlyNote = "இலவச கேள்வித் தொகுப்பு செயலில் உள்ளது",
         showDashboard = "பட்டியலைக் காட்டு",
-        hideDashboard = "பட்டியலை மறை"
+        hideDashboard = "பட்டியலை மறை",
+        fontSizeTitle = "எழுத்து அளவு",
+        fontSizePreview = "அ — மாதிரி கேள்வி உரை எளிதாக வாசிக்க",
+        fontSmall = "சிறியது",
+        fontNormal = "சாதாரணம்",
+        fontLarge = "பெரியது",
+        fontExtraLarge = "மிகப் பெரியது"
     )
     "hi" -> AppStrings(
         appName = "TestPulse",
@@ -599,7 +611,13 @@ fun stringsForLanguage(code: String): AppStrings = when (code) {
         contributionSavedMsg = "आपके योगदान के लिए धन्यवाद! Firebase और लोकल DB में सहेजा गया।",
         freeDbOnlyNote = "फ़्री प्रश्न डेटाबेस सक्रिय है",
         showDashboard = "डैशबोर्ड दिखाएँ",
-        hideDashboard = "डैशबोर्ड छिपाएँ"
+        hideDashboard = "डैशबोर्ड छिपाएँ",
+        fontSizeTitle = "फ़ॉन्ट आकार",
+        fontSizePreview = "अ — आसानी से पढ़ने के लिए नमूना प्रश्न",
+        fontSmall = "छोटा",
+        fontNormal = "सामान्य",
+        fontLarge = "बड़ा",
+        fontExtraLarge = "बहुत बड़ा"
     )
     else -> AppStrings(
         appName = "TestPulse",
@@ -798,6 +816,12 @@ fun stringsForLanguage(code: String): AppStrings = when (code) {
         contributionSavedMsg = "Thank you for contributing! Saved to Firebase & local DB.",
         freeDbOnlyNote = "Free Question Bank active",
         showDashboard = "Show",
-        hideDashboard = "Hide"
+        hideDashboard = "Hide",
+        fontSizeTitle = "Font Size",
+        fontSizePreview = "Aa — Sample question text for comfortable reading",
+        fontSmall = "Small",
+        fontNormal = "Normal",
+        fontLarge = "Large",
+        fontExtraLarge = "XL"
     )
 }

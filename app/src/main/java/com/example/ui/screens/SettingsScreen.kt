@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.FormatSize
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.VolunteerActivism
@@ -37,6 +38,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -79,6 +81,7 @@ fun SettingsScreen(
     onSetSubject: (String) -> Unit,
     onSetAudioEnabled: (Boolean) -> Unit,
     onSetSpeechRate: (Float) -> Unit,
+    onSetFontScale: (Float) -> Unit,
     onOpenSubscription: () -> Unit,
     onOpenContribute: () -> Unit,
     onReseedDatabases: () -> Unit,
@@ -168,6 +171,78 @@ fun SettingsScreen(
                             )
                         }
                     }
+                }
+            }
+
+            // Font Size selector
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                val fontPresets = listOf(
+                    "small" to (strings.fontSmall to 0.9f),
+                    "normal" to (strings.fontNormal to 1.0f),
+                    "large" to (strings.fontLarge to 1.15f),
+                    "xl" to (strings.fontExtraLarge to 1.3f)
+                )
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.FormatSize,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Text(strings.fontSizeTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        }
+                        Text(
+                            text = "${(prefs.fontScale * 100).toInt()}%",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = strings.fontSizePreview,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                        )
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        fontPresets.forEach { (key, labelAndScale) ->
+                            val (label, scaleValue) = labelAndScale
+                            FilterChip(
+                                selected = kotlin.math.abs(prefs.fontScale - scaleValue) < 0.03f,
+                                onClick = { onSetFontScale(scaleValue) },
+                                label = { Text(label) },
+                                modifier = Modifier.testTag("font_chip_$key")
+                            )
+                        }
+                    }
+                    Slider(
+                        value = prefs.fontScale.coerceIn(0.85f, 1.45f),
+                        onValueChange = onSetFontScale,
+                        valueRange = 0.85f..1.45f,
+                        modifier = Modifier.testTag("font_size_slider")
+                    )
                 }
             }
 
